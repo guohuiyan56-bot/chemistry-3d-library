@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="screen-orientation" content="landscape">
+<title>Interactive Acid-Base Titration — 0.1 mol/L Titration Lab</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f2f6f7; color: #222; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 32px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; color: #123; }
+  h1 span { color: #1f7a8c; }
+  .sub { color: #666; font-size: 14px; margin: 0 0 16px; }
+  /* Top setup bar: current setup at a glance + "Change setup" button, opens the picker */
+  .toolbar { margin-bottom: 16px; }
+  .toolbar .summary { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .sum-item { flex: 1; min-width: 140px; background: #f4f8f9; border: 1px solid #d8e6e9; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .sum-item:hover { border-color: #1f7a8c; }
+  .sum-k { font-size: 12px; color: #888; }
+  .sum-v { font-size: 15px; font-weight: bold; color: #123; margin-top: 2px; }
+  #openPicker { align-self: center; font-size: 15px; padding: 10px 18px; white-space: nowrap; }
+  /* Setup picker modal */
+  #pickerModal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(10, 30, 35, .55); align-items: flex-start; justify-content: center; padding: 40px 16px; overscroll-behavior: contain; }
+  #pickerModal.show { display: flex; }
+  /* While the modal is open, lock the page behind it so it can't scroll */
+  body.modal-open { overflow: hidden; }
+  .modal-card { background: #fff; border-radius: 12px; width: 720px; max-width: 100%; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; }
+  .modal-head h2 { font-size: 18px; margin: 0; color: #123; }
+  #pickerClose { background: none; border: none; font-size: 20px; color: #888; cursor: pointer; padding: 4px 8px; }
+  #pickerSearch { margin: 4px 16px 10px; padding: 9px 12px; font-size: 15px; border-radius: 8px; border: 1px solid #bcd8dd; outline: none; }
+  #pickerSearch:focus { border-color: #1f7a8c; }
+  .picker-tabs { display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; }
+  .picker-tabs button { background: #f4f8f9; color: #333; border: 1px solid #d8e6e9; border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  .picker-tabs button.active { background: #1f7a8c; color: #fff; border-color: #1f7a8c; }
+  .picker-body { overflow-y: auto; padding: 2px 16px 12px; overscroll-behavior: contain; }
+  .picker-group h3 { font-size: 14px; color: #1f7a8c; margin: 12px 0 8px; }
+  .picker-sub h4 { font-size: 13px; color: #555; margin: 10px 0 6px; padding-left: 8px; border-left: 3px solid #1f7a8c; }
+  .opt { border: 1px solid #d8e6e9; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .opt:hover { border-color: #1f7a8c; }
+  .opt.selected { border-color: #1f7a8c; background: #eef6f7; }
+  .opt .t { font-size: 15px; font-weight: bold; color: #123; }
+  .opt .d { font-size: 13px; color: #666; margin-top: 2px; }
+  .opt .tick { display: none; color: #1f7a8c; font-size: 20px; font-weight: bold; flex-shrink: 0; }
+  .opt.selected .tick { display: block; }
+  .picker-empty { display: none; text-align: center; color: #888; font-size: 14px; padding: 24px 0; }
+  .modal-foot { padding: 12px 16px; border-top: 1px solid #e5eef0; text-align: right; }
+  .modal-foot button { font-size: 15px; padding: 9px 22px; }
+  @media (max-width: 760px) {
+    #pickerModal { padding: 0; }
+    .modal-card { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+  }
+  /* Left rail inside the picker modal (choose by acid) */
+  .modal-main { display: flex; flex: 1; min-height: 0; }
+  .picker-rail { width: 170px; flex-shrink: 0; border-right: 1px solid #e5eef0; background: #f8fbfb; padding: 12px 10px; overflow-y: auto; }
+  .picker-rail h3 { font-size: 13px; color: #888; margin: 0 0 8px; padding: 0 4px; }
+  /* The rail only shows the section for the active tab, and follows the right-side tabs */
+  .rail-section { display: none; }
+  .rail-section.show { display: block; }
+  .rail-item { border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+  .rail-item:hover { background: #eef6f7; }
+  .rail-item.active { background: #eef6f7; border-color: #1f7a8c; }
+  .rail-item .t { font-size: 14px; font-weight: bold; color: #123; }
+  .rail-item .d { font-size: 12px; color: #666; margin-top: 2px; }
+  .picker-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .picker-body { flex: 1; min-height: 0; }
+  @media (max-width: 760px) {
+    .modal-main { flex-direction: column; }
+    .picker-rail { width: auto; border-right: none; border-bottom: 1px solid #e5eef0; display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px; }
+    .picker-rail h3 { margin: 0; align-self: center; flex-shrink: 0; }
+    .rail-item { margin-bottom: 0; flex-shrink: 0; white-space: nowrap; }
+    .rail-section { display: none; }
+    .rail-section.show { display: flex; gap: 8px; align-items: center; }
+  }
+  /* Main stage: apparatus on the left, live data + pH curve on the right; the data card scrolls with the page, not sticky */
+  .stage { display: grid; grid-template-columns: 400px 1fr; gap: 16px; align-items: start; }
+  .right-col { min-width: 0; }
+  /* Lower row: ion concentration curves + key points side by side */
+  .below { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 900px) {
+    .stage, .below { grid-template-columns: 1fr; }
+  }
+  /* Landscape phone: tighter padding, apparatus column narrowed to 300px so it fits one screen */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .wrap { padding: 10px 12px 20px; }
+    h1 { font-size: 18px; }
+    .stage { grid-template-columns: 300px 1fr; }
+    .below { grid-template-columns: 1fr 1fr; }
+  }
+  /* Rotate overlay for portrait phones (only on touch devices in portrait) */
+  #rotateTip { display: none; position: fixed; inset: 0; z-index: 999; background: #0d2b30; color: #fff; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  #rotateTip.show { display: flex; }
+  #rotateTip h2 { font-size: 22px; margin: 14px 0 8px; color: #fff; }
+  #rotateTip p { font-size: 14px; color: #bcd8dd; line-height: 1.7; margin: 0; }
+  #rotateTip button { margin-top: 18px; font-size: 16px; padding: 10px 24px; }
+  #rotateTip .rotate-sub { font-size: 12px; margin-top: 14px; color: #7fa8ad; }
+  .card { background: #fff; border: 1px solid #dfe7ea; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(18, 60, 70, .08); }
+  .card h2 { font-size: 16px; margin: 0 0 10px; color: #1f7a8c; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { font-size: 14px; padding: 8px 14px; border-radius: 6px; border: 1px solid #1f7a8c; background: #1f7a8c; color: #fff; cursor: pointer; }
+  button.secondary { background: #fff; color: #1f7a8c; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.jump { background: #eef6f7; color: #155; border-color: #bcd8dd; padding: 5px 9px; font-size: 13px; }
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .ro { background: #f4f9fa; border: 1px solid #dbe8ea; border-radius: 8px; padding: 8px 10px; }
+  .ro .k { font-size: 12px; color: #666; }
+  .ro .v { font-size: 22px; font-weight: bold; color: #123; }
+  .ro .v small { font-size: 13px; font-weight: normal; color: #666; }
+  .phbar { height: 10px; border-radius: 5px; background: linear-gradient(90deg,#d94f04 0%,#f2c200 25%,#37b24d 50%,#1f7a8c 75%,#7048e8 100%); margin-top: 6px; position: relative; }
+  .phbar .dot { position: absolute; top: -3px; width: 4px; height: 16px; background: #000; border-radius: 2px; }
+  .slider-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #444; margin-top: 10px; }
+  .slider-row label { white-space: nowrap; }
+  .slider-row input[type=range] { flex: 1; accent-color: #1f7a8c; }
+  .drag-row { margin-top: 12px; padding: 10px 12px; background: #eef6f7; border: 1px solid #bcd8dd; border-radius: 8px; }
+  .drag-row .t { font-size: 14px; font-weight: bold; color: #155; }
+  .drag-row input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: #1f7a8c; }
+  .drag-row .hint { font-size: 12px; color: #666; }
+  #tapHit { cursor: grab; }
+  #tapHit.dragging { cursor: grabbing; }
+  #curve { width: 100%; height: auto; display: block; cursor: pointer; }
+  #speciesCurve { cursor: pointer; }
+  .facts { font-size: 14px; line-height: 1.75; margin: 6px 0 0; padding-left: 20px; }
+  .facts li { margin-bottom: 4px; }
+  .facts b { color: #1f7a8c; }
+  .note { font-size: 12px; color: #888; margin-top: 8px; }
+  .status { font-size: 14px; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #fdf6e3; border: 1px solid #f0dfa8; color: #7a5b00; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Interactive Acid-Base Titration <span id="pageTitle">— 0.1 mol/L NaOH titrates 20.00 mL of 0.1 mol/L HCl</span></h1>
+  <p class="sub" id="sysSub">0.1 mol/L NaOH titrates 20.00 mL of 0.1 mol/L HCl&nbsp;·&nbsp;0.05 mL per drop&nbsp;·&nbsp;acid and base react 1:1</p>
+
+  <!-- Top setup bar: current setup at a glance; click "Change setup" to open the picker -->
+  <div class="card toolbar">
+    <div class="summary">
+      <div class="sum-item" data-open-picker data-cat="system"><div class="sum-k">Titration system</div><div class="sum-v" id="sumSystem">Hydrochloric acid + sodium hydroxide</div></div>
+      <div class="sum-item" data-open-picker data-cat="indicator"><div class="sum-k">Indicator</div><div class="sum-v" id="sumIndicator">Phenolphthalein</div></div>
+      <div class="sum-item" data-open-picker data-cat="burette"><div class="sum-k">Burette</div><div class="sum-v" id="sumBurette">Alkaline burette</div></div>
+      <button id="openPicker">Change setup</button>
+    </div>
+    <!-- The three selects stay in the page (hidden); the picker drives the existing logic by changing their values -->
+    <div style="display:none;">
+      <select id="sysSelect">
+        <option value="hcl-naoh">Hydrochloric acid HCl + sodium hydroxide NaOH (strong acid + strong base)</option>
+        <option value="hac-naoh">Acetic acid CH₃COOH + sodium hydroxide NaOH (weak acid + strong base)</option>
+        <option value="hcl-nh3">Hydrochloric acid HCl + ammonia solution NH₃·H₂O (strong acid + weak base)</option>
+        <option value="hcl-naoh-rev">Hydrochloric acid HCl titrates sodium hydroxide NaOH (acid as titrant)</option>
+        <option value="hcl-nh3-rev">Hydrochloric acid HCl titrates ammonia solution NH₃·H₂O (acid as titrant)</option>
+      </select>
+      <select id="indSelect">
+        <option value="phenol">Phenolphthalein (color change pH 8.2–10.0)</option>
+        <option value="methyl">Methyl orange (color change pH 3.1–4.4)</option>
+      </select>
+      <select id="buretteSelect">
+        <option value="alkaline">Alkaline burette (for bases)</option>
+        <option value="acid">Acid burette (for acids)</option>
+      </select>
+    </div>
+    <div class="status" id="sysInfo" style="background:#eef6f7;border-color:#bcd8dd;color:#155;">Equivalence point pH = 7.00; the endpoint falls within phenolphthalein's color-change range. Suitable.</div>
+    <div class="status" id="buretteWarn" style="display:none;background:#fff0f0;border-color:#f0b0b0;color:#8a1f1f;">⚠️ Never put a base in an acid burette! This burette holds NaOH, which corrodes the glass stopcock and can jam it shut. Bases must go in an alkaline burette.</div>
+  </div>
+
+  <!-- Main stage: apparatus on the left, live data on the right -->
+  <div class="stage">
+    <!-- Left: apparatus -->
+    <div class="card">
+      <h2>Titration apparatus</h2>
+      <svg id="apparatus" viewBox="0 0 380 470" width="100%" role="img" aria-label="Titration apparatus diagram">
+        <!-- Stand -->
+        <rect x="330" y="10" width="8" height="420" fill="#9aa5a8"/>
+        <rect x="330" y="430" width="46" height="10" rx="3" fill="#7c8a8d"/>
+        <rect x="120" y="150" width="218" height="8" rx="3" fill="#9aa5a8"/>
+        <!-- Burette (alkaline: slim glass tube + narrowed lower end + rubber tube + glass bead + jet) -->
+        <!-- Slightly flared rim -->
+        <rect x="125" y="14" width="30" height="7" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+        <!-- Slim glass tube -->
+        <rect x="128" y="21" width="24" height="229" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="2"/>
+        <!-- NaOH level in the burette (controlled by JS) -->
+        <rect id="buretteLiquid" x="130" y="24" width="20" height="224" rx="2" fill="#bfe3ea"/>
+        <!-- Graduations -->
+        <g id="graduations" stroke="#5b7a80" stroke-width="1" font-size="10" fill="#33565c" font-family="sans-serif"></g>
+        <!-- Alkaline lower part: glass tube narrows + rubber tube + glass bead + jet + clamp -->
+        <g id="alkalineParts">
+          <path d="M128 250 L152 250 L145 270 L135 270 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <rect id="rubberTube" x="133" y="270" width="14" height="26" rx="3" fill="#e8dcc3" stroke="#a08c5f" stroke-width="1.5"/>
+          <circle id="glassBead" cx="140" cy="283" r="5" fill="#d6eef5" stroke="#5b7a80" stroke-width="1.5"/>
+          <path d="M135 296 L145 296 L142 314 L138 314 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <g id="clampGroup">
+            <rect x="121" y="278" width="12" height="8" rx="2" fill="#8a8a8a" stroke="#666"/>
+            <rect x="147" y="278" width="12" height="8" rx="2" fill="#8a8a8a" stroke="#666"/>
+          </g>
+        </g>
+        <!-- Acid lower part: ground-glass stopcock housing + frosted stopcock plug + handle + taper + jet -->
+        <g id="acidParts" style="display:none;">
+          <!-- Stopcock housing: tube slightly wider here, ground-glass fit -->
+          <rect x="124" y="248" width="32" height="18" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <!-- Frosted glass stopcock plug: tapered plug, wider at the top, slightly darker -->
+          <path d="M131 250 L149 250 L146 264 L134 264 Z" fill="#cfe8ef" stroke="#5b7a80" stroke-width="1.5"/>
+          <!-- Frosting lines on the plug -->
+          <line x1="132" y1="255" x2="148" y2="255" stroke="#8fb6bf" stroke-width="1"/>
+          <line x1="133" y1="259" x2="147" y2="259" stroke="#8fb6bf" stroke-width="1"/>
+          <!-- Taper below the stopcock + jet -->
+          <path d="M130 266 L150 266 L144 290 L136 290 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <path d="M137 290 L143 290 L141 314 L139 314 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <!-- Handle: flat glass handle with a rounded end -->
+          <g id="handleGroup">
+            <path d="M150 254 L178 251 L178 260 L150 259 Z" fill="#dceef2" stroke="#5b7a80" stroke-width="1.5"/>
+            <circle cx="180" cy="255.5" r="4" fill="#dceef2" stroke="#5b7a80" stroke-width="1.5"/>
+          </g>
+          <text x="170" y="278" font-size="11" fill="#777">Glass stopcock</text>
+        </g>
+        <!-- Drag area: covers the clamp/handle, shared by both burette types -->
+        <rect id="tapHit" x="118" y="250" width="70" height="46" fill="transparent"/>
+        <!-- Drop -->
+        <circle id="drop" cx="140" cy="316" r="0" fill="#5aa9bd"/>
+        <text id="buretteTitle" x="170" y="30" font-size="13" fill="#123">Alkaline burette</text>
+        <text id="buretteLabel" x="170" y="48" font-size="12" fill="#555">0.1 mol/L NaOH</text>
+        <text id="buretteLeft" x="170" y="66" font-size="12" fill="#555">Burette remaining 25.00 mL</text>
+        <text id="partLabel" x="170" y="282" font-size="11" fill="#777">Rubber tube (glass bead inside)</text>
+        <text x="170" y="300" font-size="11" fill="#777">Jet</text>
+        <!-- Conical flask (slim-neck version) -->
+        <path id="flaskLiquid" d="M75 440 L205 440 L205 440 L75 440 Z" fill="#f4f8f9"/>
+        <path id="flaskGlass" d="M126 332 L154 332 L205 440 L75 440 Z" fill="#ffffff" fill-opacity="0.35" stroke="#5b7a80" stroke-width="2"/>
+        <path d="M126 332 L154 332 L205 440 L75 440 Z" fill="none" stroke="#5b7a80" stroke-width="2"/>
+        <rect x="122" y="318" width="36" height="14" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+        <text x="222" y="380" font-size="13" fill="#123">Conical flask</text>
+        <text id="flaskLabel" x="222" y="396" font-size="11" fill="#555">20.00 mL 0.1 mol/L</text>
+        <text id="flaskAcid" x="222" y="412" font-size="11" fill="#555">HCl</text>
+        <text x="222" y="428" font-size="11" fill="#555">+ 2 drops of indicator</text>
+        <text id="flaskVol" x="222" y="444" font-size="11" fill="#555">Volume in flask 20.00 mL</text>
+      </svg>
+      <div class="drag-row">
+        <div class="t">👆 Drag to add solution yourself</div>
+        <input type="range" id="volSlider" min="0" max="25" step="0.05" value="0">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#666;"><span>0 mL</span><span>Added <b id="volSliderVal" style="color:#1f7a8c;">0.00 mL</b></span><span>25 mL</span></div>
+        <div class="hint" id="tapHint">Drag the slider left or right to add NaOH to any volume; or hold the clamp on the rubber tube and pull it down — how far you pull sets how fast it drips. Let go and the clamp springs back onto the glass bead and stops the flow.</div>
+      </div>
+      <div class="controls">
+        <button id="btnDrop">💧 Add a drop (+0.05 mL)</button>
+        <button id="btnFast" class="secondary">Add 1 mL fast</button>
+        <button id="btnAuto">▶ Auto-titrate</button>
+        <button id="btnReset" class="secondary">↺ Reset</button>
+      </div>
+      <div class="slider-row">
+        <label for="speed">Auto-titration speed</label>
+        <input type="range" id="speed" min="1" max="10" value="4">
+        <span id="speedLabel">~4 drops/sec</span>
+      </div>
+      <div class="controls">
+        <span style="font-size:13px;color:#666;">Jump to:</span>
+        <button class="jump" data-v="10.00">10.00 mL (half-neutralization)</button>
+        <button class="jump" data-v="19.95">19.95 mL</button>
+        <button class="jump" data-v="20.00">20.00 mL (equivalence point)</button>
+        <button class="jump" data-v="20.05">20.05 mL</button>
+        <button class="jump" data-v="25.00">25.00 mL</button>
+      </div>
+      <div class="status" id="status">Titration not started. The conical flask holds a colorless acidic solution, pH = 1.00.</div>
+    </div>
+
+    <!-- Right column: live data + pH curve -->
+    <div class="right-col">
+    <div class="card data-card">
+      <h2>Live data</h2>
+      <div class="readouts">
+        <div class="ro"><div class="k" id="volAddedLabel">Volume of NaOH added</div><div class="v"><span id="volAdded">0.00</span> <small>mL</small></div></div>
+        <div class="ro"><div class="k">pH of solution in flask</div><div class="v"><span id="phVal">1.00</span></div></div>
+        <div class="ro"><div class="k" id="indStateLabel">Phenolphthalein color</div><div class="v" style="font-size:17px;"><span id="phenolState">Colorless</span></div></div>
+        <div class="ro"><div class="k">Analyte remaining</div><div class="v" style="font-size:17px;"><span id="hclLeft">2.00</span> <small>mmol</small></div></div>
+      </div>
+      <div class="phbar"><div class="dot" id="phDot" style="left:7.1%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#888;"><span>pH 0 (strongly acidic)</span><span>pH 7 (neutral)</span><span>pH 14 (strongly basic)</span></div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h2>pH–Volume Titration Curve</h2>
+      <canvas id="curve" width="640" height="360"></canvas>
+      <p class="note" id="curveNote">The thin gray line is the theoretical curve; the thick colored line is the path you have actually titrated. The dashed lines meet at the equivalence point. Click anywhere on the curve to jump to that volume.</p>
+    </div>
+    </div>
+  </div>
+
+  <!-- Lower row: ion concentration curves + key points side by side -->
+  <div class="below">
+    <div class="card">
+      <h2>Ion concentration curves</h2>
+      <div class="readouts" id="speciesReadouts" style="grid-template-columns:1fr 1fr 1fr;">
+        <div class="ro"><div class="k">c(H⁺)</div><div class="v" style="font-size:17px;"><span id="spH">0.100</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k" id="catLabel">c(Na⁺)</div><div class="v" style="font-size:17px;"><span id="spNa">0</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k" id="anLabel">c(Cl⁻) anion</div><div class="v" style="font-size:17px;"><span id="spCl">0.100</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k">c(OH⁻)</div><div class="v" style="font-size:17px;"><span id="spOH">1.0×10⁻¹³</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k">c(H⁺) × c(OH⁻)</div><div class="v" style="font-size:15px;"><span id="spH2O">c(H⁺)·c(OH⁻) = 10⁻¹⁴</span></div></div>
+        <div class="ro"><div class="k">Main species in flask</div><div class="v" style="font-size:15px;"><span id="spMain">H⁺, Cl⁻</span></div></div>
+      </div>
+      <canvas id="speciesCurve" width="640" height="300" style="width:100%;height:auto;display:block;margin-top:10px;"></canvas>
+      <p class="note" id="speciesNote">The vertical axis is concentration (mol/L).</p>
+    </div>
+    <div class="card">
+      <h2>Key points</h2>
+      <ol class="facts" id="factsList">
+      </ol>
+    </div>
+  </div>
+  <div class="below">
+    <div class="card">
+      <h2>Distribution curves (α)</h2>
+      <div class="readouts" id="distReadouts" style="grid-template-columns:1fr 1fr 1fr;"></div>
+      <canvas id="distCurve" width="640" height="300" style="width:100%;height:auto;display:block;margin-top:10px;cursor:pointer;"></canvas>
+      <p class="note" id="distNote"></p>
+    </div>
+    <div class="card">
+      <h2>How to read α</h2>
+      <div id="distInfo" style="font-size:14px;line-height:1.7;color:#333;"></div>
+    </div>
+  </div>
+  <p class="note">Data notes: pH is calculated from charge balance and acid–base equilibria (25 °C, Kw = 1.0×10⁻¹⁴, Ka(CH₃COOH) = 1.8×10⁻⁵, Kb(NH₃·H₂O) = 1.8×10⁻⁵; activity corrections ignored). Distribution fraction α(acid form) = 1/(1+10^(pH−pKa)), pKa(CH₃COOH) = 4.74, pKa(NH₄⁺) = 9.26.</p>
+</div>
+
+<!-- Rotate overlay for portrait phones -->
+<div id="rotateTip">
+  <div>
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+      <rect x="26" y="10" width="24" height="42" rx="4" stroke="#bcd8dd" stroke-width="3"/>
+      <line x1="32" y1="46" x2="44" y2="46" stroke="#bcd8dd" stroke-width="3" stroke-linecap="round"/>
+      <path d="M56 26 A20 20 0 0 1 58 44" stroke="#1f7a8c" stroke-width="3" stroke-linecap="round"/>
+      <path d="M58 38 L58 46 L52 42" stroke="#1f7a8c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h2>Please rotate your phone to landscape</h2>
+    <p>This titration lab works best in landscape — the apparatus, live data, and curves all fit on screen at once.</p>
+    <button id="btnLandscape">Fullscreen landscape</button>
+    <p class="rotate-sub">Tap to go fullscreen and lock landscape; or simply rotate your phone</p>
+  </div>
+</div>
+
+<!-- Setup picker modal: categories + search -->
+<div id="pickerModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Choose experiment setup</h2>
+      <button id="pickerClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-main">
+      <div class="picker-rail">
+        <div class="rail-section show" data-section="all">
+          <h3>Categories</h3>
+          <div class="rail-item rail-nav" data-tab="system"><div class="t">Titration system</div><div class="d">By acid · 5 systems</div></div>
+          <div class="rail-item rail-nav" data-tab="indicator"><div class="t">Indicator</div><div class="d">2</div></div>
+          <div class="rail-item rail-nav" data-tab="burette"><div class="t">Burette</div><div class="d">2</div></div>
+        </div>
+        <div class="rail-section" data-section="system">
+          <h3>Acid</h3>
+          <div class="rail-item active" data-cat="system" data-value="all"><div class="t">All</div></div>
+          <div class="rail-item" data-cat="system" data-value="hcl"><div class="t">Hydrochloric acid</div><div class="d">HCl · 4 systems</div></div>
+          <div class="rail-item" data-cat="system" data-value="hac"><div class="t">Acetic acid</div><div class="d">CH₃COOH · 1 system</div></div>
+        </div>
+        <div class="rail-section" data-section="indicator">
+          <h3>Indicator</h3>
+          <div class="rail-item active" data-cat="indicator" data-value="all"><div class="t">All</div></div>
+          <div class="rail-item" data-cat="indicator" data-value="phenol"><div class="t">Phenolphthalein</div><div class="d">Color change pH 8.2–10.0</div></div>
+          <div class="rail-item" data-cat="indicator" data-value="methyl"><div class="t">Methyl orange</div><div class="d">Color change pH 3.1–4.4</div></div>
+        </div>
+        <div class="rail-section" data-section="burette">
+          <h3>Burette</h3>
+          <div class="rail-item active" data-cat="burette" data-value="all"><div class="t">All</div></div>
+          <div class="rail-item" data-cat="burette" data-value="alkaline"><div class="t">Alkaline</div><div class="d">Rubber tube · for bases</div></div>
+          <div class="rail-item" data-cat="burette" data-value="acid"><div class="t">Acid</div><div class="d">Glass stopcock · for acids</div></div>
+        </div>
+      </div>
+      <div class="picker-content">
+    <input id="pickerSearch" type="search" placeholder="Search systems, indicators, burettes…">
+    <div class="picker-tabs">
+      <button data-cat="all" class="active">All</button>
+      <button data-cat="system">Titration system</button>
+      <button data-cat="indicator">Indicator</button>
+      <button data-cat="burette">Burette</button>
+    </div>
+    <div class="picker-body">
+      <div class="picker-group" data-cat="system">
+        <h3>Titration system</h3>
+        <div class="picker-sub" data-acid="hcl">
+          <h4>Hydrochloric acid · HCl</h4>
+          <div class="opt" data-cat="system" data-value="hcl-naoh" data-acid="hcl" data-kw="hydrochloric acid HCl sodium hydroxide NaOH strong acid strong base neutral"><div><div class="t">Hydrochloric acid + sodium hydroxide</div><div class="d">Strong acid + strong base · equivalence point pH 7.00</div></div><span class="tick">✓</span></div>
+          <div class="opt" data-cat="system" data-value="hcl-nh3" data-acid="hcl" data-kw="hydrochloric acid HCl ammonia NH3 weak base"><div><div class="t">Hydrochloric acid + ammonia solution</div><div class="d">Strong acid + weak base · equivalence point pH 5.28</div></div><span class="tick">✓</span></div>
+          <div class="opt" data-cat="system" data-value="hcl-naoh-rev" data-acid="hcl" data-kw="hydrochloric acid HCl sodium hydroxide NaOH acid as titrant reverse acid burette"><div><div class="t">Hydrochloric acid titrates sodium hydroxide</div><div class="d">Acid as titrant · equivalence point pH 7.00</div></div><span class="tick">✓</span></div>
+          <div class="opt" data-cat="system" data-value="hcl-nh3-rev" data-acid="hcl" data-kw="hydrochloric acid HCl ammonia NH3 acid as titrant reverse acid burette"><div><div class="t">Hydrochloric acid titrates ammonia solution</div><div class="d">Acid as titrant · equivalence point pH 5.28</div></div><span class="tick">✓</span></div>
+        </div>
+        <div class="picker-sub" data-acid="hac">
+          <h4>Acetic acid · CH₃COOH</h4>
+          <div class="opt" data-cat="system" data-value="hac-naoh" data-acid="hac" data-kw="acetic acid CH3COOH ethanoic acid sodium hydroxide NaOH weak acid strong base"><div><div class="t">Acetic acid + sodium hydroxide</div><div class="d">Weak acid + strong base · equivalence point pH 8.72</div></div><span class="tick">✓</span></div>
+        </div>
+      </div>
+      <div class="picker-group" data-cat="indicator">
+        <h3>Indicator</h3>
+        <div class="opt" data-cat="indicator" data-value="phenol" data-kw="phenolphthalein pink colorless"><div><div class="t">Phenolphthalein</div><div class="d">Color change pH 8.2–10.0 · colorless to pink</div></div><span class="tick">✓</span></div>
+        <div class="opt" data-cat="indicator" data-value="methyl" data-kw="methyl orange red orange yellow"><div><div class="t">Methyl orange</div><div class="d">Color change pH 3.1–4.4 · red to orange to yellow</div></div><span class="tick">✓</span></div>
+      </div>
+      <div class="picker-group" data-cat="burette">
+        <h3>Burette</h3>
+        <div class="opt" data-cat="burette" data-value="alkaline" data-kw="alkaline rubber tube glass bead base"><div><div class="t">Alkaline burette</div><div class="d">Rubber tube + glass bead · for bases</div></div><span class="tick">✓</span></div>
+        <div class="opt" data-cat="burette" data-value="acid" data-kw="acid glass stopcock acid solution"><div><div class="t">Acid burette</div><div class="d">Glass stopcock · for acids</div></div><span class="tick">✓</span></div>
+      </div>
+      <div class="picker-empty" id="pickerEmpty">No matching options — try a different keyword.</div>
+    </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="pickerDone">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // (Reagent systems and constants are in SYSTEMS below)
+
+  var $ = function (id) { return document.getElementById(id); };
+  var volAddedEl = $('volAdded'), phValEl = $('phVal'), phenolEl = $('phenolState'),
+      hclLeftEl = $('hclLeft'), statusEl = $('status'), phDot = $('phDot'),
+      buretteLiquid = $('buretteLiquid'), buretteLeft = $('buretteLeft'),
+      flaskLiquid = $('flaskLiquid'), flaskVol = $('flaskVol'), dropEl = $('drop');
+
+  // ---- Draw the burette scale (0–25 mL, one mark per mL, numbers every 5 mL; 0 at the top, 25 at the bottom) ----
+  (function buildGraduations() {
+    var g = $('graduations'), y0 = 30, pxPerMl = 215 / 25; // 0 mL at y=30, 25 mL at y=245
+    for (var m = 0; m <= 25; m++) {
+      var y = y0 + m * pxPerMl;
+      var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', 128);
+      line.setAttribute('x2', m % 5 === 0 ? 138 : 134);
+      line.setAttribute('y1', y); line.setAttribute('y2', y);
+      g.appendChild(line);
+      if (m % 5 === 0) {
+        var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', 124); t.setAttribute('y', y + 3);
+        t.setAttribute('text-anchor', 'end');
+        t.textContent = m;
+        g.appendChild(t);
+      }
+    }
+  })();
+
+  // ---- Titration systems: the conical flask holds the analyte (20.00 mL), the burette holds the titrant ----
+  // flask = analyte (conical flask), burette = titrant (burette); kind decides which is the acid and which is the base
+  var SYSTEMS = {
+    'hcl-naoh': { name: 'Hydrochloric acid + sodium hydroxide', defaultInd: 'phenol',
+      flask: { kind: 'acid', label: 'HCl', conc: 0.1, vol: 20, strong: true },
+      burette: { kind: 'base', label: 'NaOH', conc: 0.1, strong: true },
+      jump: '≈ pH 4.3–9.7', jumpRange: [4.3, 9.7], eqNote: 'Strong acid + strong base; equivalence point pH = 7.00' },
+    'hac-naoh': { name: 'Acetic acid + sodium hydroxide', defaultInd: 'phenol',
+      flask: { kind: 'acid', label: 'CH₃COOH', conc: 0.1, vol: 20, strong: false, Ka: 1.8e-5, short: 'HAc', conj: 'Ac⁻' },
+      burette: { kind: 'base', label: 'NaOH', conc: 0.1, strong: true },
+      jump: '≈ pH 7.8–9.7', jumpRange: [7.8, 9.7], eqNote: 'Weak acid + strong base; sodium acetate forms at the equivalence point and hydrolyzes to give a basic solution, pH ≈ 8.72' },
+    'hcl-nh3': { name: 'Hydrochloric acid + ammonia solution', defaultInd: 'methyl',
+      flask: { kind: 'acid', label: 'HCl', conc: 0.1, vol: 20, strong: true },
+      burette: { kind: 'base', label: 'NH₃·H₂O', conc: 0.1, strong: false, Kb: 1.8e-5, short: 'NH₃', conj: 'NH₄⁺' },
+      jump: '≈ pH 4.3–6.2', jumpRange: [4.3, 6.2], eqNote: 'Strong acid + weak base; ammonium chloride forms at the equivalence point and hydrolyzes to give an acidic solution, pH ≈ 5.28' },
+    'hcl-naoh-rev': { name: 'Hydrochloric acid titrates sodium hydroxide', defaultInd: 'phenol',
+      flask: { kind: 'base', label: 'NaOH', conc: 0.1, vol: 20, strong: true },
+      burette: { kind: 'acid', label: 'HCl', conc: 0.1, strong: true },
+      jump: '≈ pH 4.3–9.7', jumpRange: [4.3, 9.7], eqNote: 'Strong acid + strong base; equivalence point pH = 7.00' },
+    'hcl-nh3-rev': { name: 'Hydrochloric acid titrates ammonia solution', defaultInd: 'methyl',
+      flask: { kind: 'base', label: 'NH₃·H₂O', conc: 0.1, vol: 20, strong: false, Kb: 1.8e-5, short: 'NH₃', conj: 'NH₄⁺' },
+      burette: { kind: 'acid', label: 'HCl', conc: 0.1, strong: true },
+      jump: '≈ pH 4.3–6.2', jumpRange: [4.3, 6.2], eqNote: 'Strong acid + weak base; ammonium chloride forms at the equivalence point and hydrolyzes to give an acidic solution, pH ≈ 5.28' }
+  };
+  var INDICATORS = {
+    phenol: { name: 'Phenolphthalein', range: [8.2, 10.0] },
+    methyl: { name: 'Methyl orange', range: [3.1, 4.4] }
+  };
+  var sysId = 'hcl-naoh', indId = 'phenol';
+  function SYS() { return SYSTEMS[sysId]; }
+  function IND() { return INDICATORS[indId]; }
+  function FLASK() { return SYS().flask; }
+  function BURETTE() { return SYS().burette; }
+  function ACID() { return FLASK().kind === 'acid' ? FLASK() : BURETTE(); }
+  function BASE() { return FLASK().kind === 'base' ? FLASK() : BURETTE(); }
+  // ---- Distribution fraction α: weak acid HA ⇌ H⁺ + A⁻ (or the conjugate acid of a weak base, BH⁺ ⇌ B + H⁺); α is one form's share of the total ----
+  // Strong acid + strong base systems have no weak component, so this returns null
+  function weakInfo() {
+    var A = ACID(), B = BASE();
+    if (!A.strong) return { acidLabel: A.short, baseLabel: A.conj, pKa: -Math.log10(A.Ka), inFlask: A === FLASK() };
+    if (!B.strong) return { acidLabel: B.conj, baseLabel: B.short, pKa: -Math.log10(1e-14 / B.Kb), inFlask: B === FLASK() };
+    return null;
+  }
+  function alphaFrac(pH, pKa) {
+    var r = Math.pow(10, pH - pKa);
+    return { acid: 1 / (1 + r), base: r / (1 + r) };
+  }
+  var DROP = 0.05, BURETTE_MAX = 25.00;
+  var vb = 0, autoTimer = null, dropAnim = null;
+
+  // ---- Real pH calculation: charge balance + equilibrium constants, solved by bisection (works for all system types) ----
+  // System: total acid Ca and total base Cb (mol/L); strong acid Cl⁻ fully dissociates; weak acid HA ⇌ H⁺ + A⁻ (Ka);
+  // strong base Na⁺ fully dissociates; weak base NH₄⁺ ⇌ NH₃ + H⁺ (Ka = Kw/Kb). Charge balance gives [H⁺].
+  function calcPH(v) {
+    var S = SYS(), F = FLASK(), B = BURETTE(), total = F.vol + v;
+    var nF = F.conc * F.vol / total, nB = B.conc * v / total; // mol/L analytical concentrations
+    var Ca = 0, Cb = 0;
+    if (F.kind === 'acid') Ca += nF; else Cb += nF;
+    if (B.kind === 'acid') Ca += nB; else Cb += nB;
+    var A = ACID(), Bs = BASE();
+    var KaA = A.strong ? null : A.Ka;
+    var KaB = Bs.strong ? null : 1e-14 / Bs.Kb; // Ka of NH₄⁺
+    function f(logH) {
+      var h = Math.pow(10, logH);
+      var cat = 0, an = 0;
+      if (Bs.strong) cat += Cb; else cat += Cb * h / (h + KaB); // Na⁺ or NH₄⁺
+      if (A.strong) an += Ca; else an += Ca * KaA / (KaA + h); // Cl⁻ or CH₃COO⁻
+      return cat + h - an - 1e-14 / h; // charge-balance residual, increasing in h
+    }
+    var lo = -14, hi = 0; // pH 14 → 0
+    for (var i = 0; i < 100; i++) {
+      var mid = (lo + hi) / 2;
+      if (f(mid) > 0) hi = mid; else lo = mid;
+    }
+    return -(lo + hi) / 2;
+  }
+  // Work back from a target pH to the titration volume: pH is monotonic in volume, so use bisection; clamp to the ends if the target pH is outside the titration range
+  function volumeForPH(target) {
+    var phLo = calcPH(0), phHi = calcPH(25);
+    var rising = phHi > phLo;
+    if (rising) { if (target <= phLo) return 0; if (target >= phHi) return 25; }
+    else { if (target >= phLo) return 0; if (target <= phHi) return 25; }
+    var lo = 0, hi = 25;
+    for (var i = 0; i < 40; i++) {
+      var mid = (lo + hi) / 2, ph = calcPH(mid);
+      if ((rising && ph < target) || (!rising && ph > target)) lo = mid; else hi = mid;
+    }
+    return Math.round((lo + hi) / 2 / 0.05) * 0.05;
+  }
+  function indicatorColor(ph) {
+    if (indId === 'phenol') {
+      if (ph < 8.2) return { name: 'Colorless', t: 0 };
+      if (ph >= 10) return { name: 'Pink', t: 1 };
+      return { name: 'Pale pink', t: (ph - 8.2) / 1.8 };
+    }
+    if (ph < 3.1) return { name: 'Red', t: 0 };
+    if (ph > 4.4) return { name: 'Yellow', t: 1 };
+    return { name: 'Orange', t: (ph - 3.1) / 1.3 };
+  }
+  function flaskFill(ph) {
+    var c = indicatorColor(ph);
+    if (indId === 'phenol') {
+      // Colorless is a pale blue (so you can see there is liquid); the pink deepens as it mixes toward #ff4d94
+      var r = Math.round(220 + (255 - 220) * c.t);
+      var g = Math.round(238 + (77 - 238) * c.t);
+      var b = Math.round(242 + (148 - 242) * c.t);
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+    // Methyl orange: red → orange → yellow
+    var stops = [[224, 49, 49], [240, 140, 0], [255, 212, 59]];
+    var x = c.t * 2, i = Math.min(1, Math.floor(x)), f = x - i;
+    var rr = Math.round(stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f);
+    var gg = Math.round(stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f);
+    var bb = Math.round(stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f);
+    return 'rgb(' + rr + ',' + gg + ',' + bb + ')';
+  }
+
+  // ---- Curves ----
+  var cv = $('curve'), ctx = cv.getContext('2d');
+  var trace = []; // Points already titrated [[v, ph], ...]
+  function curveXY(v, ph) {
+    var padL = 44, padR = 14, padT = 14, padB = 34;
+    var x = padL + (v / 25) * (cv.width - padL - padR);
+    var y = padT + (1 - ph / 14) * (cv.height - padT - padB);
+    return [x, y];
+  }
+  function drawCurve() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    var padL = 44, padR = 14, padT = 14, padB = 34;
+    // Axes
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, cv.height - padB); ctx.lineTo(cv.width - padR, cv.height - padB); ctx.stroke();
+    // Grid + tick marks
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#666'; ctx.strokeStyle = '#e5e5e5'; ctx.lineWidth = 1;
+    for (var v = 0; v <= 25; v += 5) {
+      var x = curveXY(v, 0)[0];
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, cv.height - padB); ctx.stroke();
+      ctx.fillText(v + '', x - 4, cv.height - padB + 16);
+    }
+    for (var p = 0; p <= 14; p += 2) {
+      var y = curveXY(0, p)[1];
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cv.width - padR, y); ctx.stroke();
+      ctx.fillText(p + '', padL - 18, y + 4);
+    }
+    ctx.fillText('V(' + BURETTE().label + ') / mL', cv.width - 110, cv.height - 6);
+    ctx.fillText('pH', 8, padT + 4);
+    // Theoretical curve (thin gray line)
+    ctx.strokeStyle = '#c0c8ca'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (var vv = 0; vv <= 25.001; vv += 0.1) {
+      var pt = curveXY(vv, calcPH(vv));
+      if (vv === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]);
+    }
+    ctx.stroke();
+    // Dashed equivalence-point lines
+    var pHeq = calcPH(20);
+    var eq = curveXY(20, pHeq);
+    ctx.strokeStyle = '#1f7a8c'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(eq[0], cv.height - padB); ctx.lineTo(eq[0], eq[1]); ctx.lineTo(padL, eq[1]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#1f7a8c'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('Equivalence point (20.00, ' + pHeq.toFixed(2) + ')', eq[0] - 158, eq[1] - 8);
+    // pH-jump label
+    ctx.fillStyle = '#999'; ctx.font = '11px sans-serif';
+    ctx.fillText('Jump ' + SYS().jump, eq[0] + 8, curveXY(20, Math.min(6, pHeq - 1))[1]);
+    // Actual path (thick colored line)
+    if (trace.length > 1) {
+      ctx.strokeStyle = '#e8590c'; ctx.lineWidth = 3; ctx.beginPath();
+      trace.forEach(function (pt, i) {
+        var xy = curveXY(pt[0], pt[1]);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]); else ctx.lineTo(xy[0], xy[1]);
+      });
+      ctx.stroke();
+      var last = trace[trace.length - 1], lp = curveXY(last[0], last[1]);
+      ctx.fillStyle = '#e8590c';
+      ctx.beginPath(); ctx.arc(lp[0], lp[1], 5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // ---- Ion concentration curves: c(H⁺), c(Na⁺), c(Cl⁻), c(OH⁻) vs. volume added ----
+  var spCv = $('speciesCurve'), spCtx = spCv.getContext('2d');
+  function speciesConcs(v) {
+    var S = SYS(), F = FLASK(), B = BURETTE(), total = F.vol + v;
+    var nF = F.conc * F.vol / total, nB = B.conc * v / total;
+    var Ca = 0, Cb = 0;
+    if (F.kind === 'acid') Ca += nF; else Cb += nF;
+    if (B.kind === 'acid') Ca += nB; else Cb += nB;
+    var h = Math.pow(10, -calcPH(v));
+    var A = ACID(), Bs = BASE();
+    var cat, an, catLabel, anLabel;
+    if (Bs.strong) { cat = Cb; catLabel = 'Na⁺'; }
+    else { var KaB = 1e-14 / Bs.Kb; cat = Cb * h / (h + KaB); catLabel = 'NH₄⁺'; }
+    if (A.strong) { an = Ca; anLabel = 'Cl⁻'; }
+    else { an = Ca * A.Ka / (A.Ka + h); anLabel = 'CH₃COO⁻'; }
+    return { H: h, Cat: cat, An: an, OH: 1e-14 / h, catLabel: catLabel, anLabel: anLabel };
+  }
+  function fmtConc(c) {
+    if (c === 0) return '0';
+    if (c >= 0.01) return c.toFixed(3);
+    if (c >= 0.001) return c.toFixed(4);
+    var e = Math.floor(Math.log10(c)), m = c / Math.pow(10, e);
+    if (m.toFixed(1) === '10.0') { m = 1.0; e += 1; } // don't let 9.99…×10⁻¹⁴ round to 10.0×10⁻¹⁴
+    var sup = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return m.toFixed(1) + '×10' + String(e).split('').map(function (ch) { return sup[ch]; }).join('');
+  }
+  function speciesMain(v) {
+    // List the main ions by their actual concentrations (threshold 10⁻⁶ mol/L); in a reverse titration the flask holds a base, so H⁺ must not appear
+    var s = speciesConcs(v);
+    var parts = [];
+    if (s.H > 1e-6) parts.push('H⁺');
+    if (s.Cat > 1e-6) parts.push(s.catLabel);
+    if (s.An > 1e-6) parts.push(s.anLabel);
+    if (s.OH > 1e-6) parts.push('OH⁻');
+    var t = parts.join(', ');
+    if (s.H <= 1e-6 && s.OH <= 1e-6) t += ' (only water and salt)';
+    return t || (s.catLabel + ', ' + s.anLabel);
+  }
+  // Logarithmic vertical axis: H⁺/OH⁻ span 10⁻¹⁴–10⁻¹, so on a linear scale they would hug the axis
+  var LOG_MIN = -14, LOG_MAX = -1;
+  function logC(c) { return Math.max(LOG_MIN, Math.min(LOG_MAX, Math.log10(Math.max(c, 1e-14)))); }
+  function powLabel(e) {
+    var sup = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return '10' + String(e).split('').map(function (ch) { return sup[ch]; }).join('');
+  }
+  function drawSpecies() {
+    var W = spCv.width, H = spCv.height, padL = 52, padR = 14, padT = 14, padB = 58;
+    function xy(v, c) {
+      return [padL + (v / 25) * (W - padL - padR), padT + (1 - (logC(c) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * (H - padT - padB)];
+    }
+    spCtx.clearRect(0, 0, W, H);
+    spCtx.strokeStyle = '#333'; spCtx.lineWidth = 1.5;
+    spCtx.beginPath(); spCtx.moveTo(padL, padT); spCtx.lineTo(padL, H - padB); spCtx.lineTo(W - padR, H - padB); spCtx.stroke();
+    spCtx.font = '11px sans-serif'; spCtx.fillStyle = '#666'; spCtx.strokeStyle = '#e5e5e5'; spCtx.lineWidth = 1;
+    for (var v = 0; v <= 25; v += 5) {
+      var x = xy(v, 0)[0];
+      spCtx.beginPath(); spCtx.moveTo(x, padT); spCtx.lineTo(x, H - padB); spCtx.stroke();
+      spCtx.fillText(v + '', x - 4, H - padB + 16);
+    }
+    for (var e = LOG_MAX; e >= LOG_MIN + 1; e -= 2) {
+      var y = xy(0, Math.pow(10, e))[1];
+      spCtx.beginPath(); spCtx.moveTo(padL, y); spCtx.lineTo(W - padR, y); spCtx.stroke();
+      spCtx.fillText(powLabel(e), padL - 34, y + 4);
+    }
+    spCtx.fillText('V(' + BURETTE().label + ') / mL', W - 110, H - 12);
+    spCtx.fillText('c / mol·L⁻¹', 2, padT + 4);
+    // Dashed equivalence-point lines
+    var eq = xy(20, 0);
+    spCtx.strokeStyle = '#1f7a8c'; spCtx.setLineDash([5, 4]); spCtx.lineWidth = 1;
+    spCtx.beginPath(); spCtx.moveTo(eq[0], H - padB); spCtx.lineTo(eq[0], padT); spCtx.stroke();
+    spCtx.setLineDash([]);
+    var lbl = speciesConcs(0);
+    var lines = [
+      { key: 'H',  color: '#e8590c', label: 'c(H⁺)' },
+      { key: 'Cat', color: '#1f7a8c', label: 'c(' + lbl.catLabel + ')' },
+      { key: 'An', color: '#37b24d', label: 'c(' + lbl.anLabel + ')' },
+      { key: 'OH', color: '#7048e8', label: 'c(OH⁻)' }
+    ];
+    lines.forEach(function (L) {
+      spCtx.strokeStyle = L.color; spCtx.lineWidth = 2;
+      spCtx.beginPath();
+      for (var vv = 0; vv <= 25.001; vv += 0.1) {
+        var pt = xy(vv, speciesConcs(vv)[L.key]);
+        if (vv === 0) spCtx.moveTo(pt[0], pt[1]); else spCtx.lineTo(pt[0], pt[1]);
+      }
+      spCtx.stroke();
+    });
+    // The dot at the current position
+    var cur = speciesConcs(vb);
+    lines.forEach(function (L) {
+      var pt = xy(vb, cur[L.key]);
+      spCtx.fillStyle = L.color;
+      spCtx.beginPath(); spCtx.arc(pt[0], pt[1], 4, 0, Math.PI * 2); spCtx.fill();
+    });
+    // Legend goes below the horizontal axis so it doesn't cover the curves near the top
+    spCtx.font = 'bold 12px sans-serif';
+    var lx = padL + 8, ly = H - 16;
+    lines.forEach(function (L, i) {
+      var x = lx + i * 96;
+      spCtx.strokeStyle = L.color; spCtx.lineWidth = 3;
+      spCtx.beginPath(); spCtx.moveTo(x, ly); spCtx.lineTo(x + 18, ly); spCtx.stroke();
+      spCtx.fillStyle = '#333';
+      spCtx.fillText(L.label, x + 22, ly + 4);
+    });
+  }
+
+  // ---- Distribution curves (α): the two forms of a weak acid / weak base as percentages vs. pH ----
+  var distCv = $('distCurve'), distCtx = distCv.getContext('2d');
+  function drawDist() {
+    var W = distCv.width, H = distCv.height, padL = 52, padR = 14, padT = 14, padB = 58;
+    function xy(pH, pct) { return [padL + (pH / 14) * (W - padL - padR), padT + (1 - pct / 100) * (H - padT - padB)]; }
+    distCtx.clearRect(0, 0, W, H);
+    var info = weakInfo();
+    if (!info) {
+      distCtx.font = '15px sans-serif'; distCtx.fillStyle = '#888'; distCtx.textAlign = 'center';
+      distCtx.fillText('This is a strong acid + strong base system —', W / 2, H / 2 - 12);
+      distCtx.fillText('there is no weak acid / weak base pair, so no distribution curve.', W / 2, H / 2 + 14);
+      distCtx.textAlign = 'left';
+      return;
+    }
+    distCtx.strokeStyle = '#333'; distCtx.lineWidth = 1.5;
+    distCtx.beginPath(); distCtx.moveTo(padL, padT); distCtx.lineTo(padL, H - padB); distCtx.lineTo(W - padR, H - padB); distCtx.stroke();
+    distCtx.font = '11px sans-serif'; distCtx.fillStyle = '#666'; distCtx.strokeStyle = '#e5e5e5'; distCtx.lineWidth = 1;
+    for (var p = 0; p <= 14; p += 2) {
+      var x = xy(p, 0)[0];
+      distCtx.beginPath(); distCtx.moveTo(x, padT); distCtx.lineTo(x, H - padB); distCtx.stroke();
+      distCtx.fillText(p + '', x - 4, H - padB + 16);
+    }
+    for (var pct = 0; pct <= 100; pct += 25) {
+      var y = xy(0, pct)[1];
+      distCtx.beginPath(); distCtx.moveTo(padL, y); distCtx.lineTo(W - padR, y); distCtx.stroke();
+      distCtx.fillText(pct + '%', padL - 34, y + 4);
+    }
+    distCtx.fillText('pH', W - 40, H - 12);
+    distCtx.fillText('α / %', 2, padT + 4);
+    // 50% horizontal dashed line + pKa vertical dashed line (the curves cross here, both at 50%)
+    distCtx.strokeStyle = '#999'; distCtx.setLineDash([5, 4]); distCtx.lineWidth = 1;
+    distCtx.beginPath(); distCtx.moveTo(padL, xy(0, 50)[1]); distCtx.lineTo(W - padR, xy(0, 50)[1]); distCtx.stroke();
+    var pkX = xy(info.pKa, 0)[0];
+    distCtx.beginPath(); distCtx.moveTo(pkX, padT); distCtx.lineTo(pkX, H - padB); distCtx.stroke();
+    distCtx.setLineDash([]);
+    distCtx.fillStyle = '#1f7a8c';
+    distCtx.fillText('pKa = ' + info.pKa.toFixed(2), Math.min(pkX + 6, W - 90), padT + 12);
+    var lines = [
+      { key: 'acid', color: '#e67e22', label: 'α(' + info.acidLabel + ')' },
+      { key: 'base', color: '#1f7a8c', label: 'α(' + info.baseLabel + ')' }
+    ];
+    lines.forEach(function (L) {
+      distCtx.strokeStyle = L.color; distCtx.lineWidth = 2;
+      distCtx.beginPath();
+      for (var ph = 0; ph <= 14.001; ph += 0.1) {
+        var a = alphaFrac(ph, info.pKa)[L.key] * 100;
+        var pt = xy(ph, a);
+        if (ph === 0) distCtx.moveTo(pt[0], pt[1]); else distCtx.lineTo(pt[0], pt[1]);
+      }
+      distCtx.stroke();
+    });
+    // Current-pH vertical line + two dots
+    var curPH = calcPH(vb), cur = alphaFrac(curPH, info.pKa);
+    var cx = xy(curPH, 0)[0];
+    distCtx.strokeStyle = '#666'; distCtx.setLineDash([3, 3]); distCtx.lineWidth = 1;
+    distCtx.beginPath(); distCtx.moveTo(cx, padT); distCtx.lineTo(cx, H - padB); distCtx.stroke();
+    distCtx.setLineDash([]);
+    lines.forEach(function (L) {
+      var pt = xy(curPH, cur[L.key] * 100);
+      distCtx.fillStyle = L.color;
+      distCtx.beginPath(); distCtx.arc(pt[0], pt[1], 4, 0, Math.PI * 2); distCtx.fill();
+    });
+    // Legend below the horizontal axis
+    distCtx.font = 'bold 12px sans-serif';
+    var lx = padL + 8, ly = H - 16;
+    lines.forEach(function (L, i) {
+      var x = lx + i * 180;
+      distCtx.strokeStyle = L.color; distCtx.lineWidth = 3;
+      distCtx.beginPath(); distCtx.moveTo(x, ly); distCtx.lineTo(x + 18, ly); distCtx.stroke();
+      distCtx.fillStyle = '#333';
+      distCtx.fillText(L.label, x + 22, ly + 4);
+    });
+  }
+
+  // ---- Distribution-fraction readouts + explanation ----
+  function renderDist() {
+    var info = weakInfo();
+    var ph = calcPH(vb);
+    if (!info) {
+      $('distReadouts').innerHTML = '<div class="ro"><div class="k">Current system</div><div class="v" style="font-size:15px;">Strong acid + strong base — no distribution curve</div></div>';
+      $('distNote').textContent = 'Distribution curves only make sense for systems with a weak acid or weak base.';
+      $('distInfo').innerHTML = '<p>This system is a strong acid titrated with a strong base. Both the acid and the base dissociate completely, so there are no two forms to distribute — no distribution curve.</p><p>Try an acetic acid or ammonia system instead: the weak acid HAc and its conjugate base Ac⁻ (or NH₄⁺ and NH₃) trade places as the pH changes, and the distribution curve appears.</p>';
+      return;
+    }
+    var a = alphaFrac(ph, info.pKa);
+    $('distReadouts').innerHTML =
+      '<div class="ro"><div class="k"><span style="color:#e67e22">●</span> α(' + info.acidLabel + ')</div><div class="v" style="font-size:17px;">' + (a.acid * 100).toFixed(1) + ' <small>%</small></div></div>' +
+      '<div class="ro"><div class="k"><span style="color:#1f7a8c">●</span> α(' + info.baseLabel + ')</div><div class="v" style="font-size:17px;">' + (a.base * 100).toFixed(1) + ' <small>%</small></div></div>' +
+      '<div class="ro"><div class="k">Current pH</div><div class="v" style="font-size:17px;">' + ph.toFixed(2) + '</div></div>';
+    $('distNote').textContent = 'The horizontal axis is pH; the vertical axis is each form\'s share as a percentage. The two curves cross at pH = pKa (' + info.pKa.toFixed(2) + '), where both are 50%. The dashed vertical line is the current pH. Click anywhere on the curve to jump to the volume that gives that pH.';
+    var reach = info.inFlask
+      ? '<li>Click the curve to jump straight to the volume for a given pH — at pH = pKa, that is exactly the half-neutralization point (10.00 mL).</li>'
+      : '<li>Note: in this system the weak base is in the burette, so the pH can only reach ' + calcPH(25).toFixed(2) + ' at most — it never gets to pKa ' + info.pKa.toFixed(2) + ', so the point where the curves cross cannot be reached by titrating. Switch to hydrochloric acid titrating ammonia solution, and the pH at half-neutralization is exactly pKa.</li>';
+    $('distInfo').innerHTML =
+      '<p>Current pH = <b>' + ph.toFixed(2) + '</b>, pKa = <b>' + info.pKa.toFixed(2) + '</b>. ' + info.acidLabel + ' is <b>' + (a.acid * 100).toFixed(1) + '%</b> and ' + info.baseLabel + ' is <b>' + (a.base * 100).toFixed(1) + '%</b>.</p>' +
+      '<ol class="facts"><li>α is the fraction of the total weak acid (or weak base) present in one form; the two forms always add up to 100%.</li>' +
+      '<li>At pH = pKa, the two forms are 50% each, and the curves cross there.</li>' +
+      '<li>Below pKa the acid form dominates; above pKa the base form dominates.</li>' + reach + '</ol>';
+  }
+
+  // ---- Refresh all displays ----
+  function render() {
+    var ph = calcPH(vb);
+    var c = indicatorColor(ph);
+    volAddedEl.textContent = vb.toFixed(2);
+    phValEl.textContent = ph.toFixed(2);
+    phenolEl.textContent = c.name;
+    var nLeft = Math.max(0, FLASK().conc * FLASK().vol - BURETTE().conc * vb);
+    hclLeftEl.textContent = nLeft.toFixed(2);
+    phDot.style.left = (ph / 14 * 100).toFixed(1) + '%';
+    // Burette liquid level: 0 mL at y=30, 25 mL at y=245; the level falls as vb grows
+    var pxPerMl = 215 / 25;
+    var top = 30 + vb * pxPerMl;
+    buretteLiquid.setAttribute('y', top);
+    buretteLiquid.setAttribute('height', Math.max(0, 248 - top));
+    buretteLeft.textContent = 'Burette remaining ' + (BURETTE_MAX - vb).toFixed(2) + ' mL';
+    flaskLiquid.setAttribute('fill', flaskFill(ph));
+    // Flask liquid level: volume in flask 20→45 mL, level rises from the bottom
+    // Flask body: base at y=440, half-width 65px; neck at y=332, half-width 14px; half-width narrows linearly with height
+    var totalVol = FLASK().vol + vb;
+    var lh = 18 + (totalVol - 20) / 25 * 40; // Liquid height in px: 18px at 20 mL, 58px at 45 mL
+    var yTop = 440 - lh;
+    var halfW = Math.max(14, 65 - (440 - yTop) * (51 / 108));
+    var d = 'M' + (140 - halfW).toFixed(1) + ' ' + yTop + ' L' + (140 + halfW).toFixed(1) + ' ' + yTop + ' L205 440 L75 440 Z';
+    flaskLiquid.setAttribute('d', d);
+    flaskVol.textContent = 'Volume in flask ' + (FLASK().vol + vb).toFixed(2) + ' mL';
+    var pHeq = calcPH(20), indName = IND().name;
+    var initColor = indicatorColor(calcPH(0)).name; // The color at the start of the titration; in a reverse titration the indicator is already colored at the start
+    if (vb === 0) statusEl.textContent = 'Titration not started. The conical flask holds pH = ' + ph.toFixed(2) + '; ' + indName + ' is ' + c.name.toLowerCase() + '.';
+    else if (vb < 20) statusEl.textContent = 'Titrating: ' + (FLASK().kind === 'acid' ? 'the acid is being neutralized and the pH rises slowly' : 'the base is being neutralized and the pH falls slowly') + ' (' + ph.toFixed(2) + '). Watch for the pH jump!';
+    else if (vb === 20) statusEl.textContent = 'Equivalence point reached! Exactly neutralized, pH = ' + ph.toFixed(2) + '.';
+    else if (c.name === initColor) statusEl.textContent = 'Just past the equivalence point; the pH has jumped to ' + ph.toFixed(2) + ', but ' + indName + ' is still ' + c.name.toLowerCase() + ' — it has not changed color yet, so the endpoint has not been reached.';
+    else statusEl.textContent = indName + ' turned ' + c.name.toLowerCase() + '! That is the endpoint, pH = ' + ph.toFixed(2) + '.';
+    // Ion concentration readouts + ion concentration curves
+    var sp = speciesConcs(vb);
+    $('spH').textContent = fmtConc(sp.H);
+    $('spNa').textContent = fmtConc(sp.Cat);
+    $('spCl').textContent = fmtConc(sp.An);
+    $('spOH').textContent = fmtConc(sp.OH);
+    $('spH2O').textContent = 'c(H⁺)·c(OH⁻) = 10⁻¹⁴';
+    $('spMain').textContent = speciesMain(vb);
+    $('catLabel').textContent = 'c(' + sp.catLabel + ')';
+    $('anLabel').textContent = 'c(' + sp.anLabel + ') anion';
+    $('indStateLabel').textContent = indName + ' color';
+    drawSpecies();
+    drawCurve();
+    drawDist();
+    renderDist();
+  }
+
+  function addDrop() {
+    if (vb >= BURETTE_MAX) { stopAuto(); return false; }
+    vb = Math.min(BURETTE_MAX, Math.round((vb + DROP) * 100) / 100);
+    trace.push([vb, calcPH(vb)]);
+    animateDrop();
+    render();
+    return true;
+  }
+  function animateDrop() {
+    if (dropAnim) clearInterval(dropAnim);
+    var y = 316, r = 6;
+    // The drop falls to the liquid surface in the flask before disappearing (the surface rises with volume), instead of vanishing at the neck
+    var yTarget = 440 - (18 + vb * 1.6);
+    dropEl.setAttribute('r', r); dropEl.setAttribute('cy', y);
+    dropAnim = setInterval(function () {
+      y += 9;
+      if (y >= yTarget) { dropEl.setAttribute('r', 0); clearInterval(dropAnim); dropAnim = null; return; }
+      dropEl.setAttribute('cy', y);
+    }, 30);
+  }
+  function stopAuto() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('btnAuto').textContent = '▶ Auto-titrate'; }
+  }
+  function speedMs() {
+    // Slider 1–10 = drops per second: 1 drop/sec → 1000 ms, 10 drops/sec → 100 ms
+    var s = parseInt($('speed').value, 10);
+    return Math.round(1000 / s);
+  }
+  function updateSpeedLabel() {
+    $('speedLabel').textContent = '~' + Math.round(1000 / speedMs() * 10) / 10 + ' drops/sec';
+  }
+  function setVolume(v) {
+    stopAuto();
+    vb = Math.max(0, Math.min(BURETTE_MAX, Math.round(v * 100) / 100));
+    trace = [];
+    for (var x = 0.05; x <= vb + 1e-9; x += 0.05) trace.push([Math.round(x * 100) / 100, calcPH(Math.round(x * 100) / 100)]);
+    if (vb === 0) trace = [];
+    render();
+  }
+  function resetAll() {
+    stopAuto();
+    vb = 0; trace = [];
+    render();
+  }
+
+  $('btnDrop').addEventListener('click', addDrop);
+  $('btnFast').addEventListener('click', function () {
+    for (var i = 0; i < 20; i++) if (!addDrop()) break;
+  });
+  $('btnAuto').addEventListener('click', function () {
+    if (autoTimer) { stopAuto(); return; }
+    if (vb >= BURETTE_MAX) resetAll();
+    $('btnAuto').textContent = '⏸ Stop';
+    autoTimer = setInterval(function () { if (!addDrop()) stopAuto(); }, speedMs());
+  });
+  $('btnReset').addEventListener('click', resetAll);
+  $('speed').addEventListener('input', function () {
+    updateSpeedLabel();
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = setInterval(function () { if (!addDrop()) stopAuto(); }, speedMs()); }
+  });
+  updateSpeedLabel();
+  document.querySelectorAll('.jump').forEach(function (b) {
+    b.addEventListener('click', function () { setVolume(parseFloat(b.getAttribute('data-v'))); });
+  });
+
+  // ---- Click a curve to jump to that volume: both the pH curve and the ion concentration curves are clickable ----
+  function canvasVolume(canvas, padL, padR, clientX) {
+    var rect = canvas.getBoundingClientRect();
+    var x = (clientX - rect.left) * (canvas.width / rect.width); // Convert display scaling back to canvas coordinates
+    var v = (x - padL) / (canvas.width - padL - padR) * 25;
+    return Math.max(0, Math.min(25, Math.round(v / 0.05) * 0.05));
+  }
+  cv.addEventListener('click', function (e) { setVolume(canvasVolume(cv, 44, 14, e.clientX)); });
+  spCv.addEventListener('click', function (e) { setVolume(canvasVolume(spCv, 52, 14, e.clientX)); });
+  // Click the distribution curve: the horizontal axis is pH, so work back to the matching volume (clamped to the ends if the pH is outside the titration range)
+  distCv.addEventListener('click', function (e) {
+    if (!weakInfo()) return;
+    var rect = distCv.getBoundingClientRect();
+    var x = (e.clientX - rect.left) * (distCv.width / rect.width);
+    var pH = (x - 52) / (distCv.width - 52 - 14) * 14;
+    setVolume(volumeForPH(Math.max(0, Math.min(14, pH))));
+  });
+
+  // ---- Drag it yourself: the slider sets the volume added directly ----
+  var volSlider = $('volSlider'), volSliderVal = $('volSliderVal');
+  volSlider.addEventListener('input', function () {
+    setVolume(parseFloat(volSlider.value));
+  });
+
+  // ---- Drag it yourself: hold the stopcock and pull down to open, release to close ----
+  var tapHit = $('tapHit'), tapTimer = null, tapOpen = 0, tapStartY = 0, tapDragging = false, buretteId = 'alkaline';
+  function tapTick() {
+    if (!tapDragging || tapOpen <= 0.05) return;
+    if (!addDrop()) { tapSet(0); return; } // Stop once the burette is full
+    var ms = Math.round(1100 - tapOpen * 980); // The wider you pull it open, the faster it drips: about 1100 ms → 120 ms per drop
+    tapTimer = setTimeout(tapTick, ms);
+  }
+  function tapSet(open) {
+    tapOpen = Math.max(0, Math.min(1, open));
+    if (buretteId === 'alkaline') {
+      // The clamp is pulled down (away from the glass bead); the bead moves down a little too, letting liquid flow through the gap
+      $('clampGroup').setAttribute('transform', 'translate(0 ' + (tapOpen * 10).toFixed(0) + ')');
+      $('glassBead').setAttribute('transform', 'translate(0 ' + (tapOpen * 3).toFixed(0) + ')');
+    } else {
+      // Acid burette: the handle rotates around the stopcock center
+      $('handleGroup').setAttribute('transform', 'rotate(' + (tapOpen * 90).toFixed(0) + ' 140 257)');
+    }
+    if (tapOpen > 0.05 && !tapTimer) tapTimer = setTimeout(tapTick, 300);
+    if (tapOpen <= 0.05 && tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+  }
+  tapHit.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    tapDragging = true; tapStartY = e.clientY;
+    tapHit.classList.add('dragging');
+    tapHit.setPointerCapture(e.pointerId);
+  });
+  tapHit.addEventListener('pointermove', function (e) {
+    if (!tapDragging) return;
+    tapSet((e.clientY - tapStartY) / 60); // Pulling down 60px = fully open
+  });
+  function tapEnd() {
+    if (!tapDragging) return;
+    tapDragging = false;
+    tapHit.classList.remove('dragging');
+    tapSet(0);
+  }
+  tapHit.addEventListener('pointerup', tapEnd);
+  tapHit.addEventListener('pointercancel', tapEnd);
+
+  // ---- Switch burette: alkaline (rubber tube + glass bead) / acid (glass stopcock) ----
+  function refreshTapHint() {
+    var T = BURETTE().label;
+    $('tapHint').textContent = buretteId === 'acid'
+      ? 'Drag the slider left or right to add ' + T + ' to any volume; or hold the stopcock handle and pull it down to rotate the stopcock open — how far you pull sets how fast it drips. Let go and the stopcock turns back and stops the flow.'
+      : 'Drag the slider left or right to add ' + T + ' to any volume; or hold the clamp on the rubber tube and pull it down — how far you pull sets how fast it drips. Let go and the clamp springs back onto the glass bead and stops the flow.';
+  }
+  function applyBurette() {
+    var acid = buretteId === 'acid';
+    $('alkalineParts').style.display = acid ? 'none' : '';
+    $('acidParts').style.display = acid ? '' : 'none';
+    $('partLabel').style.display = acid ? 'none' : '';
+    $('buretteTitle').textContent = acid ? 'Acid burette' : 'Alkaline burette';
+    // The burette must match the titrant: acid burette for acids, alkaline burette for bases; warn on a mismatch
+    var T = BURETTE(), warn = $('buretteWarn');
+    if (acid && T.kind === 'base') {
+      warn.style.display = '';
+      warn.textContent = '⚠️ Never put a base in an acid burette! This burette holds ' + T.label + ', which corrodes the glass stopcock and can jam it shut. Bases must go in an alkaline burette.';
+    } else if (!acid && T.kind === 'acid') {
+      warn.style.display = '';
+      warn.textContent = '⚠️ Never put an acid in an alkaline burette! This burette holds ' + T.label + ', which corrodes the rubber tube. Acids must go in an acid burette.';
+    } else {
+      warn.style.display = 'none';
+    }
+    refreshTapHint();
+    tapSet(0);
+  }
+  $('buretteSelect').addEventListener('change', function () {
+    buretteId = $('buretteSelect').value;
+    applyBurette();
+    refreshPicker();
+  });
+
+  // The slider follows the volume (also syncs when using buttons / jump / auto-titration)
+  var _render = render;
+  render = function () {
+    _render();
+    if (document.activeElement !== volSlider) volSlider.value = vb.toFixed(2);
+    volSliderVal.textContent = vb.toFixed(2) + ' mL';
+  };
+
+  // ---- Switch reagent / switch indicator ----
+  function renderFacts() {
+    var S = SYS(), pHeq = calcPH(20);
+    var ph0 = calcPH(0).toFixed(2), ph1995 = calcPH(19.95).toFixed(2), ph2005 = calcPH(20.05).toFixed(2);
+    var ind = IND(), jr = SYS().jumpRange;
+    // Whether an indicator is suitable depends on whether its color-change range falls inside the pH jump (not on the equivalence-point pH itself)
+    var ok = ind.range[1] >= jr[0] && ind.range[0] <= jr[1];
+    var rising = FLASK().kind === 'acid'; // Whether the pH rises or falls as you titrate flips the color-change order
+    var colorText = indId === 'phenol'
+      ? (rising ? 'It goes from colorless to pale pink to pink; the endpoint is the first pale pink that lasts 30 seconds.' : 'It goes from pink to pale pink to colorless; the endpoint is when the pink color just disappears.')
+      : (rising ? 'It goes from red to orange to yellow; the endpoint is the orange color.' : 'It goes from yellow to orange to red; the endpoint is the orange color.');
+    $('factsList').innerHTML =
+      '<li><b>Equivalence point:</b> adding 20.00 mL of ' + BURETTE().label + ' exactly neutralizes the analyte in the conical flask (also called an Erlenmeyer flask). ' + S.eqNote + '.</li>' +
+      '<li><b>pH jump:</b> near the equivalence point the pH changes very sharply, ' + S.jump + '. Just one extra drop (0.05 mL) takes the pH from ' + ph1995 + ' to ' + ph2005 + ' — that is why a single drop can mark the endpoint.</li>' +
+      '<li><b>' + ind.name + ' color-change range:</b> pH ' + ind.range[0] + '–' + ind.range[1] + '. ' + colorText +
+      (ok ? '' : ' <b style="color:#c92a2a;">Note: ' + ind.name + '\'s color-change range lies outside the pH jump (' + S.jump + '), so the error would be large — this indicator is not recommended here.</b>') + '</li>' +
+      '<li><b>Reading the burette:</b> record burette readings to two decimal places (0.01 mL precision, last digit estimated). Read once before titrating and once at the endpoint; the volume used is the difference.</li>' +
+      '<li><b>Choosing an indicator:</b> its color-change range must fall inside the pH jump. For ' + S.name + ', the equivalence point pH is ' + pHeq.toFixed(2) + ' and the starting pH is ' + ph0 + '.</li>';
+  }
+  function applySystem(reset, pairBurette) {
+    var S = SYS();
+    $('pageTitle').textContent = '— 0.1 mol/L ' + BURETTE().label + ' titrates 20.00 mL of 0.1 mol/L ' + FLASK().label;
+    document.title = 'Interactive Acid-Base Titration — 0.1 mol/L ' + BURETTE().label + ' titrates ' + FLASK().label + ' (' + IND().name + ')';
+    $('sysSub').textContent = '0.1 mol/L ' + BURETTE().label + ' titrates 20.00 mL of 0.1 mol/L ' + FLASK().label + ' · 0.05 mL per drop · acid and base react 1:1';
+    $('buretteLabel').textContent = '0.1 mol/L ' + BURETTE().label;
+    $('volAddedLabel').textContent = 'Volume of ' + BURETTE().label + ' added';
+    $('flaskLabel').textContent = '20.00 mL 0.1 mol/L';
+    $('flaskAcid').textContent = FLASK().label;
+    $('curveNote').textContent = 'The thin gray line is the theoretical curve; the thick colored line is the path you have actually titrated. The dashed lines meet at the equivalence point (20.00 mL, pH ' + calcPH(20).toFixed(2) + '). Click anywhere on the curve to jump to that volume.';
+    var sp0 = speciesConcs(0);
+    var anNote;
+    if (ACID().strong) {
+      anNote = ACID() === FLASK()
+        ? '. Its amount stays 2.00 mmol throughout, but the growing volume dilutes it, so its concentration falls slowly from 0.100 to 0.044. '
+        : '. It keeps entering the flask as you titrate, so its amount grows from 0 to 2.50 mmol and its concentration rises from 0 to about 0.056. ';
+    } else {
+      anNote = '. It is released as the weak acid dissociates during the titration, so its concentration keeps rising, then falls slightly after the equivalence point as the volume grows. ';
+    }
+    var catNote = BASE() === BURETTE() ? 'rises as you titrate; ' : (BASE().strong ? 'falls slowly as it is diluted; ' : 'rises first, then falls slightly after the equivalence point; ');
+    var hNote = FLASK().kind === 'acid' ? 'c(H⁺) falls from ' + fmtConc(sp0.H) + ', dropping steeply near the equivalence point; ' : 'c(H⁺) rises from ' + fmtConc(sp0.H) + ', climbing steeply near the equivalence point; ';
+    $('speciesNote').textContent = 'The vertical axis is logarithmic (each gridline is 100×), in mol/L. ' + hNote + 'c(OH⁻) ' + (FLASK().kind === 'acid' ? 'is almost zero before the equivalence point, then rises steeply; ' : 'starts high, falls as you titrate, and is almost zero after the equivalence point; ') + 'c(' + sp0.catLabel + ') ' + catNote + 'c(' + sp0.anLabel + ') is the anion' + anNote + 'At the equivalence point, c(H⁺) = ' + fmtConc(Math.pow(10, -calcPH(20))) + ' mol/L. Click the curve to jump to any volume.';
+    var pHeq = calcPH(20), ind = IND(), jr = SYS().jumpRange;
+    var ok = ind.range[1] >= jr[0] && ind.range[0] <= jr[1];
+    var info = 'Equivalence point pH = ' + pHeq.toFixed(2) + ' (' + S.eqNote + '). ' + ind.name + ' changes color at pH ' + ind.range[0] + '–' + ind.range[1] + (ok ? ', which falls inside the pH jump (' + SYS().jump + '). Suitable.' : ' — outside the pH jump (' + SYS().jump + '); the error would be large, so use a different indicator!');
+    var sysInfo = $('sysInfo');
+    sysInfo.textContent = info;
+    sysInfo.style.background = ok ? '#eef6f7' : '#fff0f0';
+    sysInfo.style.borderColor = ok ? '#bcd8dd' : '#f0b0b0';
+    sysInfo.style.color = ok ? '#155' : '#8a1f1f';
+    // When switching systems, auto-pair the correct burette: acid titrant → acid burette, base titrant → alkaline burette; switching only the indicator leaves the burette alone
+    if (pairBurette !== false) {
+      buretteId = BURETTE().kind === 'acid' ? 'acid' : 'alkaline';
+      $('buretteSelect').value = buretteId;
+      applyBurette();
+    }
+    renderFacts();
+    if (reset) { vb = 0; trace = []; }
+    render();
+  }
+  $('sysSelect').addEventListener('change', function () {
+    sysId = $('sysSelect').value;
+    // When switching systems, auto-pair a suitable indicator
+    indId = SYS().defaultInd;
+    $('indSelect').value = indId;
+    applySystem(true);
+    refreshPicker();
+  });
+  $('indSelect').addEventListener('change', function () {
+    indId = $('indSelect').value;
+    applySystem(false, false);
+    refreshPicker();
+  });
+
+  // ---- Show the rotate prompt on portrait phones; "Fullscreen landscape" tries fullscreen + landscape lock ----
+  // Note: a plain web page cannot force landscape; browsers only allow locking orientation in fullscreen,
+  // and iOS Safari doesn't support locking at all. So: show an overlay prompt on portrait phones,
+  // it disappears when the phone is rotated; the button tries its best to lock fullscreen, and fails silently if it can't.
+  var rotateTip = $('rotateTip');
+  function checkOrientation() {
+    var portraitPhone = window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
+    rotateTip.classList.toggle('show', portraitPhone);
+  }
+  window.addEventListener('resize', checkOrientation);
+  window.addEventListener('orientationchange', checkOrientation);
+  checkOrientation();
+  $('btnLandscape').addEventListener('click', function () {
+    var el = document.documentElement;
+    var req = el.requestFullscreen ? el.requestFullscreen() : Promise.reject(new Error('no fullscreen'));
+    Promise.resolve(req).then(function () {
+      if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+    }).catch(function () { /* If locking fails (e.g. iOS), the user just rotates the phone */ });
+  });
+
+  // ---- Setup picker modal: categories + search ----
+  var SUM_LABELS = {
+    system: { 'hcl-naoh': 'Hydrochloric acid + sodium hydroxide', 'hac-naoh': 'Acetic acid + sodium hydroxide', 'hcl-nh3': 'Hydrochloric acid + ammonia solution', 'hcl-naoh-rev': 'Hydrochloric acid titrates sodium hydroxide', 'hcl-nh3-rev': 'Hydrochloric acid titrates ammonia solution' },
+    indicator: { phenol: 'Phenolphthalein', methyl: 'Methyl orange' },
+    burette: { alkaline: 'Alkaline burette', acid: 'Acid burette' }
+  };
+  var SELECT_ID = { system: 'sysSelect', indicator: 'indSelect', burette: 'buretteSelect' };
+  var SUM_ID = { system: 'sumSystem', indicator: 'sumIndicator', burette: 'sumBurette' };
+  // Refresh the top summary + the checkmarks in the modal, based on the three hidden selects (switching systems auto-pairs the indicator and burette)
+  function refreshPicker() {
+    Object.keys(SELECT_ID).forEach(function (cat) {
+      var v = $(SELECT_ID[cat]).value;
+      $(SUM_ID[cat]).textContent = SUM_LABELS[cat][v] || v;
+    });
+    var opts = document.querySelectorAll('#pickerModal .opt');
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      o.classList.toggle('selected', $(SELECT_ID[o.dataset.cat]).value === o.dataset.value);
+    }
+  }
+  var pickerModal = $('pickerModal'), pickerSearch = $('pickerSearch');
+  var activeCat = 'all';
+  function applyPickerFilter() {
+    var q = pickerSearch.value.trim().toLowerCase();
+    var anyVisible = false;
+    var opts = document.querySelectorAll('#pickerModal .opt');
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      var catOk = activeCat === 'all' || o.dataset.cat === activeCat;
+      var hay = (o.textContent + ' ' + (o.dataset.kw || '')).toLowerCase();
+      var qOk = !q || hay.indexOf(q) !== -1;
+      // Each rail section only filters its own category: acids filter systems, indicators filter indicators, burettes filter burettes
+      var sideOk = true;
+      if (o.dataset.cat === 'system') sideOk = sideFilters.system === 'all' || o.dataset.acid === sideFilters.system;
+      else if (o.dataset.cat === 'indicator') sideOk = sideFilters.indicator === 'all' || o.dataset.value === sideFilters.indicator;
+      else if (o.dataset.cat === 'burette') sideOk = sideFilters.burette === 'all' || o.dataset.value === sideFilters.burette;
+      var show = catOk && qOk && sideOk;
+      o.style.display = show ? '' : 'none';
+      if (show) anyVisible = true;
+    }
+    var groups = document.querySelectorAll('#pickerModal .picker-group');
+    for (var j = 0; j < groups.length; j++) {
+      var g = groups[j];
+      var groupOk = activeCat === 'all' || g.dataset.cat === activeCat;
+      var hasVisible = false;
+      var children = g.querySelectorAll('.opt');
+      for (var k = 0; k < children.length; k++) if (children[k].style.display !== 'none') { hasVisible = true; break; }
+      g.style.display = (groupOk && hasVisible) ? '' : 'none';
+    }
+    // Acid sub-groups: hide the whole sub-heading when none of its options remain visible
+    var subs = document.querySelectorAll('#pickerModal .picker-sub');
+    for (var m = 0; m < subs.length; m++) {
+      var sub = subs[m];
+      var subHasVisible = false;
+      var subChildren = sub.querySelectorAll('.opt');
+      for (var n = 0; n < subChildren.length; n++) if (subChildren[n].style.display !== 'none') { subHasVisible = true; break; }
+      sub.style.display = subHasVisible ? '' : 'none';
+    }
+    $('pickerEmpty').style.display = anyVisible ? 'none' : 'block';
+  }
+  function openPicker(cat) { pickerSearch.value = ''; setActiveTab(cat || 'all'); resetSideFilters(); refreshPicker(); applyPickerFilter(); pickerModal.classList.add('show'); lockBodyScroll(); }
+  function closePicker() { pickerModal.classList.remove('show'); unlockBodyScroll(); }
+  // Lock the page behind the modal: set body to fixed with top holding the current scroll position, so the page looks still and can't be scrolled from outside
+  var savedScrollY = 0;
+  function lockBodyScroll() {
+    savedScrollY = window.scrollY;
+    document.body.style.position = 'fixed';
+    document.body.style.top = (-savedScrollY) + 'px';
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.classList.add('modal-open');
+  }
+  function unlockBodyScroll() {
+    document.body.classList.remove('modal-open');
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    window.scrollTo(0, savedScrollY);
+  }
+  $('openPicker').addEventListener('click', function () { openPicker('all'); });
+  var sumItems = document.querySelectorAll('[data-open-picker]');
+  for (var s = 0; s < sumItems.length; s++) sumItems[s].addEventListener('click', function () { openPicker(this.dataset.cat); });
+  $('pickerClose').addEventListener('click', closePicker);
+  $('pickerDone').addEventListener('click', closePicker);
+  pickerModal.addEventListener('click', function (e) { if (e.target === pickerModal) closePicker(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pickerModal.classList.contains('show')) closePicker(); });
+  var tabs = document.querySelectorAll('.picker-tabs button');
+  function setActiveTab(cat) {
+    activeCat = cat;
+    for (var u = 0; u < tabs.length; u++) tabs[u].classList.toggle('active', tabs[u].dataset.cat === cat);
+    syncRailToTab();
+  }
+  // The left rail follows the right-side tabs: only the section for the active tab is shown
+  function syncRailToTab() {
+    var sections = document.querySelectorAll('.rail-section');
+    for (var s = 0; s < sections.length; s++) sections[s].classList.toggle('show', sections[s].dataset.section === activeCat);
+  }
+  for (var t = 0; t < tabs.length; t++) tabs[t].addEventListener('click', function () {
+    setActiveTab(this.dataset.cat);
+    applyPickerFilter();
+  });
+  // Left rail inside the modal: one section each for acids / indicators / burettes; clicking one shows only that category
+  var sideFilters = { system: 'all', indicator: 'all', burette: 'all' };
+  var railItems = document.querySelectorAll('.rail-item:not(.rail-nav)');
+  function refreshRailActive() {
+    for (var r = 0; r < railItems.length; r++) {
+      var it = railItems[r];
+      it.classList.toggle('active', it.dataset.value === sideFilters[it.dataset.cat]);
+    }
+  }
+  function resetSideFilters() {
+    sideFilters.system = 'all'; sideFilters.indicator = 'all'; sideFilters.burette = 'all';
+    refreshRailActive();
+  }
+  for (var ra = 0; ra < railItems.length; ra++) railItems[ra].addEventListener('click', function () {
+    var cat = this.dataset.cat, value = this.dataset.value;
+    sideFilters[cat] = value;
+    refreshRailActive();
+    setActiveTab(value === 'all' ? 'all' : cat);
+    applyPickerFilter();
+  });
+  // On the "All" tab the rail lists just the three category names; clicking one switches to that tab
+  var railNavs = document.querySelectorAll('.rail-nav');
+  for (var rn = 0; rn < railNavs.length; rn++) railNavs[rn].addEventListener('click', function () {
+    setActiveTab(this.dataset.tab);
+    applyPickerFilter();
+  });
+  syncRailToTab();
+  pickerSearch.addEventListener('input', applyPickerFilter);
+  var pickerOpts = document.querySelectorAll('#pickerModal .opt');
+  for (var p = 0; p < pickerOpts.length; p++) pickerOpts[p].addEventListener('click', function () {
+    var sel = $(SELECT_ID[this.dataset.cat]);
+    sel.value = this.dataset.value;
+    sel.dispatchEvent(new Event('change'));
+    refreshPicker(); // Switching systems also changes the indicator/burette, so the checkmarks must refresh too
+  });
+  refreshPicker();
+
+  // For headless testing
+  window.__titration = {
+    getState: function () { return { vb: vb, ph: calcPH(vb), trace: trace.length, species: speciesConcs(vb), sys: sysId, ind: indId, pHeq: calcPH(20) }; },
+    setVolume: setVolume, addDrop: addDrop, reset: resetAll, calcPH: calcPH,
+    setSystem: function (id) { sysId = id; $('sysSelect').value = id; indId = SYS().defaultInd; $('indSelect').value = indId; applySystem(true); refreshPicker(); },
+    setIndicator: function (id) { indId = id; $('indSelect').value = id; applySystem(false, false); refreshPicker(); },
+    setBurette: function (id) { buretteId = id; $('buretteSelect').value = id; applyBurette(); refreshPicker(); },
+    weakInfo: weakInfo,
+    alpha: function (pH) { var w = weakInfo(); return w ? alphaFrac(pH, w.pKa) : null; },
+    volumeForPH: volumeForPH
+  };
+
+  trace = [];
+  applySystem(true);
+})();
+</script>
+</body>
+</html>

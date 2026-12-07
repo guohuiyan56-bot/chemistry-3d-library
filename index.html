@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chemistry 3D Interactive Library</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #07171d; color: #e8f0f2; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 20px 40px; }
+  h1 { font-size: 30px; line-height: 1.25; letter-spacing: .2px; }
+  h1 span { color: #7fd4c0; }
+  .sub { margin-top: 10px; font-size: 16px; line-height: 1.6; color: #a9c2c8; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 32px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .card { display: block; background: #0c232b; border: 1px solid #1d3a44; border-radius: 14px; padding: 22px; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+  .card:hover { border-color: #2f7d6e; transform: translateY(-2px); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #7fd4c0; border: 1px solid #2f7d6e; border-radius: 999px; padding: 3px 10px; margin-bottom: 12px; }
+  .card h2 { font-size: 20px; margin-bottom: 8px; }
+  .card p { font-size: 14.5px; line-height: 1.6; color: #a9c2c8; }
+  .card .go { display: inline-block; margin-top: 14px; font-size: 14px; font-weight: 600; color: #7fd4c0; }
+  .note { margin-top: 36px; font-size: 13.5px; line-height: 1.7; color: #7d98a0; border-top: 1px solid #1d3a44; padding-top: 16px; }
+  .note a { color: #7fd4c0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Chemistry 3D <span>Interactive Library</span></h1>
+  <p class="sub">Free interactive chemistry you can play with in the browser — no install, no sign-up. Drag to rotate, scroll to zoom, change the setup and watch the chemistry respond.</p>
+
+  <div class="grid">
+    <a class="card" href="benzene.html">
+      <span class="tag">Organic molecule</span>
+      <h2>Benzene (C&#8326;H&#8326;)</h2>
+      <p>Interactive 3D model of benzene: a planar regular hexagon, C&ndash;C 1.39 &Aring;, C&ndash;H 1.09 &Aring;, 120&deg; bond angles, sp&sup2; hybridization and six delocalized &pi; electrons. Switch between ball-and-stick and space-filling, show or hide the delocalized &pi; ring, click any atom for details.</p>
+      <span class="go">Open the model &rarr;</span>
+    </a>
+
+    <a class="card" href="titration.html">
+      <span class="tag">Experiment lab</span>
+      <h2>Acid&ndash;Base Titration</h2>
+      <p>An interactive 0.1 mol/L titration lab: five systems (strong/weak acid &times; strong/weak base, either direction), two indicators, two burette types. Add drops by hand, drag the burette yourself, watch the live pH curve, ion-concentration curves and species-distribution (&alpha;) curves update.</p>
+      <span class="go">Open the lab &rarr;</span>
+    </a>
+  </div>
+
+  <p class="note">More models are on the way — crystals, more molecules and more experiments. The crystal unit-cell library (13 models) lives at <a href="https://guohuiyan56-bot.github.io/diamond-unit-cell-interactive/en/">diamond-unit-cell-interactive/en/</a>. Everything on this site runs offline once loaded: no tracking, no ads.</p>
+</div>
+</body>
+</html>

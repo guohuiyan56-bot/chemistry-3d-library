@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benzene C₆H₆ · Interactive 3D Demo</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #07171d; color: #e8f0f2;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 18px 16px 32px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; color: #fff; }
+  h1 span { color: #7fd4de; font-size: 15px; font-weight: 400; }
+  .sub { color: #9fb8be; font-size: 14px; margin: 0 0 12px; }
+  #stage { position: relative; width: 100%; height: 520px; border-radius: 12px;
+    overflow: hidden; background: #07171d; border: 1px solid #1d3a44; }
+  #stage canvas { display: block; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .toolbar button { border: 1px solid #2b5563; background: #0e2830; color: #d7ecef;
+    padding: 8px 14px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+  .toolbar button.active { background: #1f7a8c; border-color: #1f7a8c; color: #fff; }
+  #info { min-height: 44px; padding: 10px 12px; border: 1px solid #1d3a44; border-radius: 8px;
+    background: #0a2129; font-size: 14px; line-height: 1.6; color: #cfe3e8; }
+  #info b { color: #fff; }
+  .facts { margin-top: 16px; border-top: 1px solid #1d3a44; padding-top: 12px;
+    font-size: 14px; line-height: 1.9; color: #cfe3e8; }
+  .facts b { color: #fff; }
+  .note { margin-top: 12px; font-size: 13px; color: #7e9aa1; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Benzene <span>C₆H₆ · Organic molecule 3D demo (#1)</span></h1>
+  <p class="sub">Drag to rotate · Scroll to zoom · Click an atom for details · Toggle the delocalized π ring</p>
+  <div id="stage"></div>
+  <div class="toolbar">
+    <button id="btnBallstick" class="active">Ball-and-stick</button>
+    <button id="btnFill">Space-filling</button>
+    <button id="btnRing">Show delocalized π bond (circle in ring)</button>
+    <button id="btnRotate" class="active">Auto-rotate: On</button>
+  </div>
+  <div id="info">Click any atom to see its element and bonding information here.</div>
+  <div class="facts">
+    <b>Facts (verified):</b><br>
+    · Formula <b>C₆H₆</b>: 6 carbon + 6 hydrogen atoms, planar regular hexagon, bond angle <b>120°</b>.<br>
+    · C–C bond length <b>1.39 Å</b>, between a single bond (1.54 Å) and a double bond (1.34 Å) — all six C–C bonds are identical.<br>
+    · C–H bond length <b>1.09 Å</b>; carbon is <b>sp² hybridized</b>, each carbon has one p orbital left.<br>
+    · The 6 p electrons are delocalized, forming a <b>delocalized π bond</b> over the whole ring (drawn as a circle inside the ring); the Kekulé structure with alternating double bonds is just a shorthand for two resonance forms.<br>
+    · The delocalized ring is why benzene is unusually stable — and why it resists addition but readily undergoes substitution.
+  </div>
+  <p class="note">Colors follow the crystal library PALETTE: carbon C #3a4043 (ink black), hydrogen H #efefef (near white). The delocalized ring is a schematic (gold circle), not the real electron cloud shape. Background #07171d and Three.js are the same local files as the library, no CDN.</p>
+</div>
+<script src="./vendor/three/three.min.js"></script>
+<script src="./vendor/three/controls/OrbitControls-legacy.js"></script>
+<script>
+(function () {
+  // ---- Fact data (units: Å) ----
+  var CC = 1.39, CH = 1.09;              // C–C, C–H bond lengths
+  var R_C = CC;                          // Regular hexagon: side length = circumradius
+  var R_H = CC + CH;                     // H sits radially outside C
+  var PALETTE = { C: '#3a4043', H: '#efefef' };
+
+  var stage = document.getElementById('stage');
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color('#07171d');
+  var camera = new THREE.PerspectiveCamera(42, stage.clientWidth / 520, 0.1, 100);
+  camera.position.set(2.2, 2.4, 6.2);
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, 520);
+  stage.appendChild(renderer.domElement);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.9;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  var key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(4, 6, 8); scene.add(key);
+  var fill = new THREE.DirectionalLight(0xd7f5ff, 0.3); fill.position.set(-5, -3, -4); scene.add(fill);
+
+  var stickMat = new THREE.MeshStandardMaterial({ color: '#9aa7ad', roughness: 0.68, metalness: 0.01 });
+  var mol = new THREE.Group();
+  var ringGroup = new THREE.Group();   // Delocalized π bond schematic: circle inside the ring
+  scene.add(mol);
+
+  var atomMeshes = [];   // {mesh, el, index}
+  var stickMeshes = [];
+  var ballR = { C: 0.42, H: 0.30 };   // Ball-and-stick radii
+  var fillR = { C: 0.75, H: 0.40 };   // Space-filling radii (covalent-radius proportions)
+
+  function addAtom(el, x, y, z, i) {
+    var m = new THREE.Mesh(
+      new THREE.SphereGeometry(ballR[el], 48, 32),
+      new THREE.MeshStandardMaterial({ color: PALETTE[el], roughness: 0.45, metalness: 0.05 }));
+    m.position.set(x, y, z);
+    m.userData = { el: el, index: i };
+    mol.add(m); atomMeshes.push(m);
+    return m;
+  }
+  function addBond(a, b) {
+    var dir = new THREE.Vector3().subVectors(b, a);
+    var len = dir.length();
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, len, 20), stickMat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    mol.add(m); stickMeshes.push(m);
+    return m;
+  }
+
+  var carbons = [], hydrogens = [];
+  for (var i = 0; i < 6; i++) {
+    var a = Math.PI / 2 + i * Math.PI / 3;   // Vertex at top, counterclockwise
+    var cx = R_C * Math.cos(a), cy = R_C * Math.sin(a);
+    var hx = R_H * Math.cos(a), hy = R_H * Math.sin(a);
+    carbons.push(addAtom('C', cx, cy, 0, i + 1));
+    hydrogens.push(addAtom('H', hx, hy, 0, i + 1));
+    addBond(new THREE.Vector3(cx, cy, 0), new THREE.Vector3(hx, hy, 0));
+  }
+  for (var j = 0; j < 6; j++) {
+    var p = carbons[j].position, q = carbons[(j + 1) % 6].position;
+    addBond(p, q);
+  }
+
+  // Delocalized ring: thin gold torus + faint disc (schematic π electron cloud), hidden by default
+  var torus = new THREE.Mesh(
+    new THREE.TorusGeometry(0.70, 0.05, 16, 80),
+    new THREE.MeshBasicMaterial({ color: '#e8c33a' }));
+  ringGroup.add(torus);
+  var disc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.70, 64),
+    new THREE.MeshBasicMaterial({ color: '#e8c33a', transparent: true, opacity: 0.12, side: THREE.DoubleSide }));
+  ringGroup.add(disc);
+  ringGroup.visible = false;
+  mol.add(ringGroup);
+
+  // ---- Interaction ----
+  var rep = 'ballstick';
+  var btnBallstick = document.getElementById('btnBallstick');
+  var btnFill = document.getElementById('btnFill');
+  var btnRing = document.getElementById('btnRing');
+  var btnRotate = document.getElementById('btnRotate');
+  var info = document.getElementById('info');
+
+  function setRep(next) {
+    rep = next;
+    var r = (next === 'fill') ? fillR : ballR;
+    atomMeshes.forEach(function (m) {
+      m.scale.setScalar(r[m.userData.el] / ballR[m.userData.el]);
+    });
+    stickMeshes.forEach(function (m) { m.visible = (next === 'ballstick'); });
+    btnBallstick.classList.toggle('active', next === 'ballstick');
+    btnFill.classList.toggle('active', next === 'fill');
+    updateDebug();
+  }
+  btnBallstick.addEventListener('click', function () { setRep('ballstick'); });
+  btnFill.addEventListener('click', function () { setRep('fill'); });
+  btnRing.addEventListener('click', function () {
+    ringGroup.visible = !ringGroup.visible;
+    btnRing.classList.toggle('active', ringGroup.visible);
+    btnRing.textContent = ringGroup.visible ? 'Hide delocalized π bond (circle in ring)' : 'Show delocalized π bond (circle in ring)';
+    updateDebug();
+  });
+  btnRotate.addEventListener('click', function () {
+    controls.autoRotate = !controls.autoRotate;
+    btnRotate.classList.toggle('active', controls.autoRotate);
+    btnRotate.textContent = 'Auto-rotate: ' + (controls.autoRotate ? 'On' : 'Off');
+  });
+
+  var raycaster = new THREE.Raycaster();
+  var pointer = new THREE.Vector2();
+  renderer.domElement.addEventListener('click', function (e) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    var hits = raycaster.intersectObjects(atomMeshes);
+    if (!hits.length) return;
+    var d = hits[0].object.userData;
+    if (d.el === 'C') {
+      info.innerHTML = '<b>Carbon C' + d.index + '</b>: bonded to 2 carbons at <b>1.39 Å</b> and 1 hydrogen at <b>1.09 Å</b>; bond angle 120°, <b>sp² hybridized</b>, contributes 1 p electron to the delocalized π bond.';
+    } else {
+      info.innerHTML = '<b>Hydrogen H' + d.index + '</b>: bonded to 1 carbon at <b>1.09 Å</b>; ring hydrogens can be replaced (substitution reactions).';
+    }
+  });
+
+  function updateDebug() {
+    window.__benzeneDebug = {
+      atomCount: atomMeshes.length, bondCount: 12,
+      ringVisible: ringGroup.visible, rep: rep,
+      cc: CC, ch: CH
+    };
+  }
+  updateDebug();
+
+  function resize() {
+    var w = stage.clientWidth;
+    camera.aspect = w / 520;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, 520);
+  }
+  window.addEventListener('resize', resize);
+
+  (function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  })();
+})();
+</script>
+</body>
+</html>

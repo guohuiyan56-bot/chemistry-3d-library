@@ -1,2 +1,25 @@
-# chemistry-3d-library
-Interactive 3D chemistry library — molecules and experiments in the browser (English)
+# Chemistry 3D Interactive Library
+
+Free interactive chemistry in the browser — no install, no sign-up. English version.
+
+## Contents
+
+- `index.html` — landing page
+- `benzene.html` — interactive 3D model of benzene (C₆H₆): planar hexagon, C–C 1.39 Å, C–H 1.09 Å, 120°, sp², delocalized π bond, ball-and-stick / space-filling views
+- `titration.html` — interactive acid–base titration lab (0.1 mol/L): 5 systems, 2 indicators, 2 burette types, live pH curve, ion-concentration curves, species-distribution (α) curves
+- `vendor/three/` — local Three.js, works offline
+
+## Run
+
+Open `index.html` in a browser, or more reliably serve over HTTP:
+
+```
+python3 -m http.server 8099
+```
+
+Then visit http://localhost:8099/
+
+## Notes
+
+- The crystal unit-cell library (13 models, English version) lives in a separate repository: https://guohuiyan56-bot.github.io/diamond-unit-cell-interactive/en/
+- All chemistry numbers (bond lengths, pH values, pKa) follow standard textbook values.
