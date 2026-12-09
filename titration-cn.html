@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="screen-orientation" content="landscape">
+<title>酸碱滴定互动实验 — 0.1 mol/L NaOH 滴定 HCl（酚酞）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; background: #f2f6f7; color: #222; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 32px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; color: #123; }
+  h1 span { color: #1f7a8c; }
+  .sub { color: #666; font-size: 14px; margin: 0 0 16px; }
+  /* 顶部设置条：当前配置一览 + “更换配置”按钮，点开弹出选择界面 */
+  .toolbar { margin-bottom: 16px; }
+  .toolbar .summary { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .sum-item { flex: 1; min-width: 140px; background: #f4f8f9; border: 1px solid #d8e6e9; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .sum-item:hover { border-color: #1f7a8c; }
+  .sum-k { font-size: 12px; color: #888; }
+  .sum-v { font-size: 15px; font-weight: bold; color: #123; margin-top: 2px; }
+  #openPicker { align-self: center; font-size: 15px; padding: 10px 18px; white-space: nowrap; }
+  /* 配置选择弹窗 */
+  #pickerModal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(10, 30, 35, .55); align-items: flex-start; justify-content: center; padding: 40px 16px; overscroll-behavior: contain; }
+  #pickerModal.show { display: flex; }
+  /* 弹窗打开时锁死后面的页面，滑外面也滑不动 */
+  body.modal-open { overflow: hidden; }
+  .modal-card { background: #fff; border-radius: 12px; width: 720px; max-width: 100%; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; }
+  .modal-head h2 { font-size: 18px; margin: 0; color: #123; }
+  #pickerClose { background: none; border: none; font-size: 20px; color: #888; cursor: pointer; padding: 4px 8px; }
+  #pickerSearch { margin: 4px 16px 10px; padding: 9px 12px; font-size: 15px; border-radius: 8px; border: 1px solid #bcd8dd; outline: none; }
+  #pickerSearch:focus { border-color: #1f7a8c; }
+  .picker-tabs { display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; }
+  .picker-tabs button { background: #f4f8f9; color: #333; border: 1px solid #d8e6e9; border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  .picker-tabs button.active { background: #1f7a8c; color: #fff; border-color: #1f7a8c; }
+  .picker-body { overflow-y: auto; padding: 2px 16px 12px; overscroll-behavior: contain; }
+  .picker-group h3 { font-size: 14px; color: #1f7a8c; margin: 12px 0 8px; }
+  .picker-sub h4 { font-size: 13px; color: #555; margin: 10px 0 6px; padding-left: 8px; border-left: 3px solid #1f7a8c; }
+  .opt { border: 1px solid #d8e6e9; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .opt:hover { border-color: #1f7a8c; }
+  .opt.selected { border-color: #1f7a8c; background: #eef6f7; }
+  .opt .t { font-size: 15px; font-weight: bold; color: #123; }
+  .opt .d { font-size: 13px; color: #666; margin-top: 2px; }
+  .opt .tick { display: none; color: #1f7a8c; font-size: 20px; font-weight: bold; flex-shrink: 0; }
+  .opt.selected .tick { display: block; }
+  .picker-empty { display: none; text-align: center; color: #888; font-size: 14px; padding: 24px 0; }
+  .modal-foot { padding: 12px 16px; border-top: 1px solid #e5eef0; text-align: right; }
+  .modal-foot button { font-size: 15px; padding: 9px 22px; }
+  @media (max-width: 760px) {
+    #pickerModal { padding: 0; }
+    .modal-card { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+  }
+  /* 配置弹窗里的左侧选酸边栏 */
+  .modal-main { display: flex; flex: 1; min-height: 0; }
+  .picker-rail { width: 170px; flex-shrink: 0; border-right: 1px solid #e5eef0; background: #f8fbfb; padding: 12px 10px; overflow-y: auto; }
+  .picker-rail h3 { font-size: 13px; color: #888; margin: 0 0 8px; padding: 0 4px; }
+  /* 边栏只显示当前分类那一节，跟着右边的分类标签自己换 */
+  .rail-section { display: none; }
+  .rail-section.show { display: block; }
+  .rail-item { border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+  .rail-item:hover { background: #eef6f7; }
+  .rail-item.active { background: #eef6f7; border-color: #1f7a8c; }
+  .rail-item .t { font-size: 14px; font-weight: bold; color: #123; }
+  .rail-item .d { font-size: 12px; color: #666; margin-top: 2px; }
+  .picker-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .picker-body { flex: 1; min-height: 0; }
+  @media (max-width: 760px) {
+    .modal-main { flex-direction: column; }
+    .picker-rail { width: auto; border-right: none; border-bottom: 1px solid #e5eef0; display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px; }
+    .picker-rail h3 { margin: 0; align-self: center; flex-shrink: 0; }
+    .rail-item { margin-bottom: 0; flex-shrink: 0; white-space: nowrap; }
+    .rail-section { display: none; }
+    .rail-section.show { display: flex; gap: 8px; align-items: center; }
+  }
+  /* 主舞台：左装置、右列（实时数据 + pH 曲线）；数据卡不粘住，随页面一起滚 */
+  .stage { display: grid; grid-template-columns: 400px 1fr; gap: 16px; align-items: start; }
+  .right-col { min-width: 0; }
+  /* 下排：离子浓度曲线 + 知识点并排 */
+  .below { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 900px) {
+    .stage, .below { grid-template-columns: 1fr; }
+  }
+  /* 手机横屏时：收紧边距，装置列收窄到 300px，刚好一屏看全 */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .wrap { padding: 10px 12px 20px; }
+    h1 { font-size: 18px; }
+    .stage { grid-template-columns: 300px 1fr; }
+    .below { grid-template-columns: 1fr 1fr; }
+  }
+  /* 手机竖屏时的横屏提示遮罩（只在触屏竖屏下出现） */
+  #rotateTip { display: none; position: fixed; inset: 0; z-index: 999; background: #0d2b30; color: #fff; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  #rotateTip.show { display: flex; }
+  #rotateTip h2 { font-size: 22px; margin: 14px 0 8px; color: #fff; }
+  #rotateTip p { font-size: 14px; color: #bcd8dd; line-height: 1.7; margin: 0; }
+  #rotateTip button { margin-top: 18px; font-size: 16px; padding: 10px 24px; }
+  #rotateTip .rotate-sub { font-size: 12px; margin-top: 14px; color: #7fa8ad; }
+  .card { background: #fff; border: 1px solid #dfe7ea; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(18, 60, 70, .08); }
+  .card h2 { font-size: 16px; margin: 0 0 10px; color: #1f7a8c; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { font-size: 14px; padding: 8px 14px; border-radius: 6px; border: 1px solid #1f7a8c; background: #1f7a8c; color: #fff; cursor: pointer; }
+  button.secondary { background: #fff; color: #1f7a8c; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.jump { background: #eef6f7; color: #155; border-color: #bcd8dd; padding: 5px 9px; font-size: 13px; }
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .ro { background: #f4f9fa; border: 1px solid #dbe8ea; border-radius: 8px; padding: 8px 10px; }
+  .ro .k { font-size: 12px; color: #666; }
+  .ro .v { font-size: 22px; font-weight: bold; color: #123; }
+  .ro .v small { font-size: 13px; font-weight: normal; color: #666; }
+  .phbar { height: 10px; border-radius: 5px; background: linear-gradient(90deg,#d94f04 0%,#f2c200 25%,#37b24d 50%,#1f7a8c 75%,#7048e8 100%); margin-top: 6px; position: relative; }
+  .phbar .dot { position: absolute; top: -3px; width: 4px; height: 16px; background: #000; border-radius: 2px; }
+  .slider-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #444; margin-top: 10px; }
+  .slider-row label { white-space: nowrap; }
+  .slider-row input[type=range] { flex: 1; accent-color: #1f7a8c; }
+  .drag-row { margin-top: 12px; padding: 10px 12px; background: #eef6f7; border: 1px solid #bcd8dd; border-radius: 8px; }
+  .drag-row .t { font-size: 14px; font-weight: bold; color: #155; }
+  .drag-row input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: #1f7a8c; }
+  .drag-row .hint { font-size: 12px; color: #666; }
+  #tapHit { cursor: grab; }
+  #tapHit.dragging { cursor: grabbing; }
+  #curve { width: 100%; height: auto; display: block; cursor: pointer; }
+  #speciesCurve { cursor: pointer; }
+  .facts { font-size: 14px; line-height: 1.75; margin: 6px 0 0; padding-left: 20px; }
+  .facts li { margin-bottom: 4px; }
+  .facts b { color: #1f7a8c; }
+  .note { font-size: 12px; color: #888; margin-top: 8px; }
+  .status { font-size: 14px; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #fdf6e3; border: 1px solid #f0dfa8; color: #7a5b00; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>酸碱滴定互动实验 <span id="pageTitle">— 0.1 mol/L NaOH 滴定 20.00 mL 0.1 mol/L HCl</span></h1>
+  <p class="sub" id="sysSub">0.1 mol/L NaOH 滴定 20.00 mL 0.1 mol/L HCl&nbsp;·&nbsp;每滴 0.05 mL&nbsp;·&nbsp;酸碱按 1:1 反应</p>
+
+  <!-- 顶部设置条：当前配置一览，点“更换配置”弹出选择界面 -->
+  <div class="card toolbar">
+    <div class="summary">
+      <div class="sum-item" data-open-picker data-cat="system"><div class="sum-k">滴定体系</div><div class="sum-v" id="sumSystem">盐酸 + 氢氧化钠</div></div>
+      <div class="sum-item" data-open-picker data-cat="indicator"><div class="sum-k">指示剂</div><div class="sum-v" id="sumIndicator">酚酞</div></div>
+      <div class="sum-item" data-open-picker data-cat="burette"><div class="sum-k">滴定管</div><div class="sum-v" id="sumBurette">碱式滴定管</div></div>
+      <button id="openPicker">更换配置</button>
+    </div>
+    <!-- 三个下拉框保留在页面里（隐藏），选择弹窗通过改它们的值来驱动原有逻辑 -->
+    <div style="display:none;">
+      <select id="sysSelect">
+        <option value="hcl-naoh">盐酸 HCl + 氢氧化钠 NaOH（强酸 + 强碱）</option>
+        <option value="hac-naoh">醋酸 CH₃COOH + 氢氧化钠 NaOH（弱酸 + 强碱）</option>
+        <option value="hcl-nh3">盐酸 HCl + 氨水 NH₃·H₂O（强酸 + 弱碱）</option>
+        <option value="hcl-naoh-rev">盐酸 HCl 滴定氢氧化钠 NaOH（酸作滴定剂）</option>
+        <option value="hcl-nh3-rev">盐酸 HCl 滴定氨水 NH₃·H₂O（酸作滴定剂）</option>
+      </select>
+      <select id="indSelect">
+        <option value="phenol">酚酞（变色 pH 8.2–10.0）</option>
+        <option value="methyl">甲基橙（变色 pH 3.1–4.4）</option>
+      </select>
+      <select id="buretteSelect">
+        <option value="alkaline">碱式滴定管（装碱液）</option>
+        <option value="acid">酸式滴定管（装酸液）</option>
+      </select>
+    </div>
+    <div class="status" id="sysInfo" style="background:#eef6f7;border-color:#bcd8dd;color:#155;">计量点 pH = 7.00，终点在酚酞变色范围内，合适。</div>
+    <div class="status" id="buretteWarn" style="display:none;background:#fff0f0;border-color:#f0b0b0;color:#8a1f1f;">⚠️ 酸式滴定管不能装碱液！本实验滴定管里装的是 NaOH，会腐蚀玻璃活塞、粘住打不开。装碱液必须用碱式滴定管。</div>
+  </div>
+
+  <!-- 主舞台：左装置、右实时数据 -->
+  <div class="stage">
+    <!-- 左：仪器 -->
+    <div class="card">
+      <h2>滴定装置</h2>
+      <svg id="apparatus" viewBox="0 0 380 470" width="100%" role="img" aria-label="滴定装置示意图">
+        <!-- 支架 -->
+        <rect x="330" y="10" width="8" height="420" fill="#9aa5a8"/>
+        <rect x="330" y="430" width="46" height="10" rx="3" fill="#7c8a8d"/>
+        <rect x="120" y="150" width="218" height="8" rx="3" fill="#9aa5a8"/>
+        <!-- 滴定管（碱式：细长玻璃管 + 下端收窄 + 乳胶管 + 玻璃珠 + 尖嘴） -->
+        <!-- 管口微张的唇边 -->
+        <rect x="125" y="14" width="30" height="7" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+        <!-- 细长玻璃管 -->
+        <rect x="128" y="21" width="24" height="229" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="2"/>
+        <!-- 滴定管内 NaOH 液面（JS 控制） -->
+        <rect id="buretteLiquid" x="130" y="24" width="20" height="224" rx="2" fill="#bfe3ea"/>
+        <!-- 刻度 -->
+        <g id="graduations" stroke="#5b7a80" stroke-width="1" font-size="10" fill="#33565c" font-family="sans-serif"></g>
+        <!-- 碱式下半截：玻璃管收窄 + 乳胶管 + 玻璃珠 + 尖嘴 + 夹子 -->
+        <g id="alkalineParts">
+          <path d="M128 250 L152 250 L145 270 L135 270 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <rect id="rubberTube" x="133" y="270" width="14" height="26" rx="3" fill="#e8dcc3" stroke="#a08c5f" stroke-width="1.5"/>
+          <circle id="glassBead" cx="140" cy="283" r="5" fill="#d6eef5" stroke="#5b7a80" stroke-width="1.5"/>
+          <path d="M135 296 L145 296 L142 314 L138 314 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <g id="clampGroup">
+            <rect x="121" y="278" width="12" height="8" rx="2" fill="#8a8a8a" stroke="#666"/>
+            <rect x="147" y="278" width="12" height="8" rx="2" fill="#8a8a8a" stroke="#666"/>
+          </g>
+        </g>
+        <!-- 酸式下半截：磨口活塞座 + 磨砂活塞芯 + 手柄 + 收窄 + 尖嘴 -->
+        <g id="acidParts" style="display:none;">
+          <!-- 活塞座：管身在活塞处略加粗，磨口配合 -->
+          <rect x="124" y="248" width="32" height="18" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <!-- 磨砂玻璃活塞芯：上宽下窄的锥形塞，颜色略深 -->
+          <path d="M131 250 L149 250 L146 264 L134 264 Z" fill="#cfe8ef" stroke="#5b7a80" stroke-width="1.5"/>
+          <!-- 活塞芯上的磨砂纹 -->
+          <line x1="132" y1="255" x2="148" y2="255" stroke="#8fb6bf" stroke-width="1"/>
+          <line x1="133" y1="259" x2="147" y2="259" stroke="#8fb6bf" stroke-width="1"/>
+          <!-- 活塞下端收窄 + 尖嘴 -->
+          <path d="M130 266 L150 266 L144 290 L136 290 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <path d="M137 290 L143 290 L141 314 L139 314 Z" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+          <!-- 手柄：扁平玻璃柄，末端带圆头 -->
+          <g id="handleGroup">
+            <path d="M150 254 L178 251 L178 260 L150 259 Z" fill="#dceef2" stroke="#5b7a80" stroke-width="1.5"/>
+            <circle cx="180" cy="255.5" r="4" fill="#dceef2" stroke="#5b7a80" stroke-width="1.5"/>
+          </g>
+          <text x="170" y="278" font-size="11" fill="#777">玻璃活塞</text>
+        </g>
+        <!-- 拖动热区：盖住夹子/手柄，两种滴定管共用 -->
+        <rect id="tapHit" x="118" y="250" width="70" height="46" fill="transparent"/>
+        <!-- 水滴 -->
+        <circle id="drop" cx="140" cy="316" r="0" fill="#5aa9bd"/>
+        <text id="buretteTitle" x="170" y="30" font-size="13" fill="#123">碱式滴定管</text>
+        <text id="buretteLabel" x="170" y="48" font-size="12" fill="#555">0.1 mol/L NaOH</text>
+        <text id="buretteLeft" x="170" y="66" font-size="12" fill="#555">管内剩余 25.00 mL</text>
+        <text id="partLabel" x="170" y="282" font-size="11" fill="#777">乳胶管（内有玻璃珠）</text>
+        <text x="170" y="300" font-size="11" fill="#777">尖嘴</text>
+        <!-- 锥形瓶（细颈修长版） -->
+        <path id="flaskLiquid" d="M75 440 L205 440 L205 440 L75 440 Z" fill="#f4f8f9"/>
+        <path id="flaskGlass" d="M126 332 L154 332 L205 440 L75 440 Z" fill="#ffffff" fill-opacity="0.35" stroke="#5b7a80" stroke-width="2"/>
+        <path d="M126 332 L154 332 L205 440 L75 440 Z" fill="none" stroke="#5b7a80" stroke-width="2"/>
+        <rect x="122" y="318" width="36" height="14" rx="3" fill="#eaf6f8" stroke="#5b7a80" stroke-width="1.5"/>
+        <text x="222" y="380" font-size="13" fill="#123">锥形瓶</text>
+        <text id="flaskLabel" x="222" y="396" font-size="11" fill="#555">20.00 mL 0.1 mol/L</text>
+        <text id="flaskAcid" x="222" y="412" font-size="11" fill="#555">HCl</text>
+        <text x="222" y="428" font-size="11" fill="#555">+ 2 滴指示剂</text>
+        <text id="flaskVol" x="222" y="444" font-size="11" fill="#555">瓶内体积 20.00 mL</text>
+      </svg>
+      <div class="drag-row">
+        <div class="t">👆 自己拉动加液</div>
+        <input type="range" id="volSlider" min="0" max="25" step="0.05" value="0">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#666;"><span>0 mL</span><span>已滴 <b id="volSliderVal" style="color:#1f7a8c;">0.00 mL</b></span><span>25 mL</span></div>
+        <div class="hint" id="tapHint">左右拖滑块，直接把 NaOH 加到任意体积；也可以按住乳胶管上的夹子往下拽，拽开多大、滴多快由你定，松手夹子就弹回去夹住玻璃珠、停住。</div>
+      </div>
+      <div class="controls">
+        <button id="btnDrop">💧 滴一滴（+0.05 mL）</button>
+        <button id="btnFast" class="secondary">快滴 1.00 mL</button>
+        <button id="btnAuto">▶ 自动滴定</button>
+        <button id="btnReset" class="secondary">↺ 重置</button>
+      </div>
+      <div class="slider-row">
+        <label for="speed">自动滴速</label>
+        <input type="range" id="speed" min="1" max="10" value="4">
+        <span id="speedLabel">约 4 滴/秒</span>
+      </div>
+      <div class="controls">
+        <span style="font-size:13px;color:#666;">快进到：</span>
+        <button class="jump" data-v="10.00">10.00 mL（半中和）</button>
+        <button class="jump" data-v="19.95">19.95 mL</button>
+        <button class="jump" data-v="20.00">20.00 mL（计量点）</button>
+        <button class="jump" data-v="20.05">20.05 mL</button>
+        <button class="jump" data-v="25.00">25.00 mL</button>
+      </div>
+      <div class="status" id="status">未开始滴定。锥形瓶内是无色酸性溶液，pH = 1.00。</div>
+    </div>
+
+    <!-- 右列：实时数据 + pH 曲线 -->
+    <div class="right-col">
+    <div class="card data-card">
+      <h2>实时数据</h2>
+      <div class="readouts">
+        <div class="ro"><div class="k" id="volAddedLabel">已滴加 NaOH 体积</div><div class="v"><span id="volAdded">0.00</span> <small>mL</small></div></div>
+        <div class="ro"><div class="k">锥形瓶内溶液 pH</div><div class="v"><span id="phVal">1.00</span></div></div>
+        <div class="ro"><div class="k" id="indStateLabel">酚酞颜色</div><div class="v" style="font-size:17px;"><span id="phenolState">无色</span></div></div>
+        <div class="ro"><div class="k">剩余待测液物质的量</div><div class="v" style="font-size:17px;"><span id="hclLeft">2.00</span> <small>mmol</small></div></div>
+      </div>
+      <div class="phbar"><div class="dot" id="phDot" style="left:7.1%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#888;"><span>pH 0（强酸）</span><span>pH 7（中性）</span><span>pH 14（强碱）</span></div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h2>pH – 体积滴定曲线</h2>
+      <canvas id="curve" width="640" height="360"></canvas>
+      <p class="note" id="curveNote">灰色细线为理论曲线；彩色粗线为你实际滴过的轨迹。虚线交点为化学计量点。点曲线任意位置，可直接跳到那个体积。</p>
+    </div>
+    </div>
+  </div>
+
+  <!-- 下排：离子浓度曲线 + 知识点并排 -->
+  <div class="below">
+    <div class="card">
+      <h2>离子浓度曲线</h2>
+      <div class="readouts" id="speciesReadouts" style="grid-template-columns:1fr 1fr 1fr;">
+        <div class="ro"><div class="k">c(H⁺)</div><div class="v" style="font-size:17px;"><span id="spH">0.100</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k" id="catLabel">c(Na⁺)</div><div class="v" style="font-size:17px;"><span id="spNa">0</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k" id="anLabel">c(Cl⁻) 酸根离子</div><div class="v" style="font-size:17px;"><span id="spCl">0.100</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k">c(OH⁻)</div><div class="v" style="font-size:17px;"><span id="spOH">1.0×10⁻¹³</span> <small>mol/L</small></div></div>
+        <div class="ro"><div class="k">c(H⁺) + c(OH⁻) 关系</div><div class="v" style="font-size:15px;"><span id="spH2O">c(H⁺)·c(OH⁻) = 10⁻¹⁴</span></div></div>
+        <div class="ro"><div class="k">现在瓶里主要是</div><div class="v" style="font-size:15px;"><span id="spMain">H⁺、Cl⁻</span></div></div>
+      </div>
+      <canvas id="speciesCurve" width="640" height="300" style="width:100%;height:auto;display:block;margin-top:10px;"></canvas>
+      <p class="note" id="speciesNote">纵轴是浓度（mol/L）。</p>
+    </div>
+    <div class="card">
+      <h2>知识点</h2>
+      <ol class="facts" id="factsList">
+      </ol>
+    </div>
+  </div>
+  <div class="below">
+    <div class="card">
+      <h2>分布曲线 (α)</h2>
+      <div class="readouts" id="distReadouts" style="grid-template-columns:1fr 1fr 1fr;"></div>
+      <canvas id="distCurve" width="640" height="300" style="width:100%;height:auto;display:block;margin-top:10px;cursor:pointer;"></canvas>
+      <p class="note" id="distNote"></p>
+    </div>
+    <div class="card">
+      <h2>分布分数怎么看</h2>
+      <div id="distInfo" style="font-size:14px;line-height:1.7;color:#333;"></div>
+    </div>
+  </div>
+  <p class="note">数据说明：pH 按电荷守恒与酸碱平衡真实计算（25 °C，Kw = 1.0×10⁻¹⁴，Ka(CH₃COOH) = 1.8×10⁻⁵，Kb(NH₃·H₂O) = 1.8×10⁻⁵，忽略活度修正）。分布分数 α(酸式) = 1/(1+10^(pH−pKa))，pKa(CH₃COOH) = 4.74，pKa(NH₄⁺) = 9.26。</p>
+</div>
+
+<!-- 手机竖屏提示：请横屏使用 -->
+<div id="rotateTip">
+  <div>
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+      <rect x="26" y="10" width="24" height="42" rx="4" stroke="#bcd8dd" stroke-width="3"/>
+      <line x1="32" y1="46" x2="44" y2="46" stroke="#bcd8dd" stroke-width="3" stroke-linecap="round"/>
+      <path d="M56 26 A20 20 0 0 1 58 44" stroke="#1f7a8c" stroke-width="3" stroke-linecap="round"/>
+      <path d="M58 38 L58 46 L52 42" stroke="#1f7a8c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h2>请把手机横过来</h2>
+    <p>这个滴定实验横屏用最好，装置、数据和曲线能一次看全。</p>
+    <button id="btnLandscape">全屏横屏</button>
+    <p class="rotate-sub">点一下进入全屏并锁定横屏；也可以直接把手机横过来</p>
+  </div>
+</div>
+
+<!-- 配置选择弹窗：分类 + 搜索 -->
+<div id="pickerModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>选择实验配置</h2>
+      <button id="pickerClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-main">
+      <div class="picker-rail">
+        <div class="rail-section show" data-section="all">
+          <h3>分类</h3>
+          <div class="rail-item rail-nav" data-tab="system"><div class="t">滴定体系</div><div class="d">按酸分 · 5 个</div></div>
+          <div class="rail-item rail-nav" data-tab="indicator"><div class="t">指示剂</div><div class="d">2 个</div></div>
+          <div class="rail-item rail-nav" data-tab="burette"><div class="t">滴定管</div><div class="d">2 个</div></div>
+        </div>
+        <div class="rail-section" data-section="system">
+          <h3>酸</h3>
+          <div class="rail-item active" data-cat="system" data-value="all"><div class="t">全部</div></div>
+          <div class="rail-item" data-cat="system" data-value="hcl"><div class="t">盐酸</div><div class="d">HCl · 4 个体系</div></div>
+          <div class="rail-item" data-cat="system" data-value="hac"><div class="t">醋酸</div><div class="d">CH₃COOH · 1 个体系</div></div>
+        </div>
+        <div class="rail-section" data-section="indicator">
+          <h3>指示剂</h3>
+          <div class="rail-item active" data-cat="indicator" data-value="all"><div class="t">全部</div></div>
+          <div class="rail-item" data-cat="indicator" data-value="phenol"><div class="t">酚酞</div><div class="d">变色 pH 8.2–10.0</div></div>
+          <div class="rail-item" data-cat="indicator" data-value="methyl"><div class="t">甲基橙</div><div class="d">变色 pH 3.1–4.4</div></div>
+        </div>
+        <div class="rail-section" data-section="burette">
+          <h3>滴定管</h3>
+          <div class="rail-item active" data-cat="burette" data-value="all"><div class="t">全部</div></div>
+          <div class="rail-item" data-cat="burette" data-value="alkaline"><div class="t">碱式</div><div class="d">乳胶管 · 装碱液</div></div>
+          <div class="rail-item" data-cat="burette" data-value="acid"><div class="t">酸式</div><div class="d">玻璃活塞 · 装酸液</div></div>
+        </div>
+      </div>
+      <div class="picker-content">
+    <input id="pickerSearch" type="search" placeholder="搜索：比如 盐酸、酚酞、酸式、弱酸…">
+    <div class="picker-tabs">
+      <button data-cat="all" class="active">全部</button>
+      <button data-cat="system">滴定体系</button>
+      <button data-cat="indicator">指示剂</button>
+      <button data-cat="burette">滴定管</button>
+    </div>
+    <div class="picker-body">
+      <div class="picker-group" data-cat="system">
+        <h3>滴定体系</h3>
+        <div class="picker-sub" data-acid="hcl">
+          <h4>盐酸 · HCl</h4>
+          <div class="opt" data-cat="system" data-value="hcl-naoh" data-acid="hcl" data-kw="盐酸 HCl 氢氧化钠 NaOH 强酸 强碱 中性"><div><div class="t">盐酸 + 氢氧化钠</div><div class="d">强酸 + 强碱 · 计量点 pH 7.00</div></div><span class="tick">✓</span></div>
+          <div class="opt" data-cat="system" data-value="hcl-nh3" data-acid="hcl" data-kw="盐酸 HCl 氨水 NH3 弱碱"><div><div class="t">盐酸 + 氨水</div><div class="d">强酸 + 弱碱 · 计量点 pH 5.28</div></div><span class="tick">✓</span></div>
+          <div class="opt" data-cat="system" data-value="hcl-naoh-rev" data-acid="hcl" data-kw="盐酸 HCl 氢氧化钠 NaOH 酸作滴定剂 反向 酸式"><div><div class="t">盐酸滴定氢氧化钠</div><div class="d">酸作滴定剂 · 计量点 pH 7.00</div></div><span class="tick">✓</span></div>
+          <div class="opt" data-cat="system" data-value="hcl-nh3-rev" data-acid="hcl" data-kw="盐酸 HCl 氨水 NH3 酸作滴定剂 反向 酸式"><div><div class="t">盐酸滴定氨水</div><div class="d">酸作滴定剂 · 计量点 pH 5.28</div></div><span class="tick">✓</span></div>
+        </div>
+        <div class="picker-sub" data-acid="hac">
+          <h4>醋酸 · CH₃COOH</h4>
+          <div class="opt" data-cat="system" data-value="hac-naoh" data-acid="hac" data-kw="醋酸 CH3COOH 乙酸 氢氧化钠 NaOH 弱酸 强碱"><div><div class="t">醋酸 + 氢氧化钠</div><div class="d">弱酸 + 强碱 · 计量点 pH 8.72</div></div><span class="tick">✓</span></div>
+        </div>
+      </div>
+      <div class="picker-group" data-cat="indicator">
+        <h3>指示剂</h3>
+        <div class="opt" data-cat="indicator" data-value="phenol" data-kw="酚酞 粉红 无色"><div><div class="t">酚酞</div><div class="d">变色 pH 8.2–10.0 · 无色变粉红</div></div><span class="tick">✓</span></div>
+        <div class="opt" data-cat="indicator" data-value="methyl" data-kw="甲基橙 红 橙 黄"><div><div class="t">甲基橙</div><div class="d">变色 pH 3.1–4.4 · 红变橙再变黄</div></div><span class="tick">✓</span></div>
+      </div>
+      <div class="picker-group" data-cat="burette">
+        <h3>滴定管</h3>
+        <div class="opt" data-cat="burette" data-value="alkaline" data-kw="碱式 乳胶管 玻璃珠 碱液 装碱"><div><div class="t">碱式滴定管</div><div class="d">乳胶管 + 玻璃珠 · 装碱液</div></div><span class="tick">✓</span></div>
+        <div class="opt" data-cat="burette" data-value="acid" data-kw="酸式 玻璃活塞 酸液 装酸"><div><div class="t">酸式滴定管</div><div class="d">玻璃活塞 · 装酸液</div></div><span class="tick">✓</span></div>
+      </div>
+      <div class="picker-empty" id="pickerEmpty">没有找到相关选项，换个关键词试试。</div>
+    </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="pickerDone">完成</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // （试剂体系与常量见下方 SYSTEMS）
+
+  var $ = function (id) { return document.getElementById(id); };
+  var volAddedEl = $('volAdded'), phValEl = $('phVal'), phenolEl = $('phenolState'),
+      hclLeftEl = $('hclLeft'), statusEl = $('status'), phDot = $('phDot'),
+      buretteLiquid = $('buretteLiquid'), buretteLeft = $('buretteLeft'),
+      flaskLiquid = $('flaskLiquid'), flaskVol = $('flaskVol'), dropEl = $('drop');
+
+  // ---- 画滴定管刻度（0–25 mL，每 1 mL 一格，5 mL 标数字；0 在上，25 在下） ----
+  (function buildGraduations() {
+    var g = $('graduations'), y0 = 30, pxPerMl = 215 / 25; // 0 mL 在 y=30，25 mL 在 y=245
+    for (var m = 0; m <= 25; m++) {
+      var y = y0 + m * pxPerMl;
+      var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', 128);
+      line.setAttribute('x2', m % 5 === 0 ? 138 : 134);
+      line.setAttribute('y1', y); line.setAttribute('y2', y);
+      g.appendChild(line);
+      if (m % 5 === 0) {
+        var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', 124); t.setAttribute('y', y + 3);
+        t.setAttribute('text-anchor', 'end');
+        t.textContent = m;
+        g.appendChild(t);
+      }
+    }
+  })();
+
+  // ---- 滴定体系：锥形瓶里是待测液（20.00 mL），滴定管里是滴定剂 ----
+  // flask = 待测液（锥形瓶），burette = 滴定剂（滴定管）；kind 决定谁是酸谁是碱
+  var SYSTEMS = {
+    'hcl-naoh': { name: '盐酸 + 氢氧化钠', defaultInd: 'phenol',
+      flask: { kind: 'acid', label: 'HCl', conc: 0.1, vol: 20, strong: true },
+      burette: { kind: 'base', label: 'NaOH', conc: 0.1, strong: true },
+      jump: '约 pH 4.3–9.7', jumpRange: [4.3, 9.7], eqNote: '强酸强碱，计量点 pH = 7.00' },
+    'hac-naoh': { name: '醋酸 + 氢氧化钠', defaultInd: 'phenol',
+      flask: { kind: 'acid', label: 'CH₃COOH', conc: 0.1, vol: 20, strong: false, Ka: 1.8e-5, short: 'HAc', conj: 'Ac⁻' },
+      burette: { kind: 'base', label: 'NaOH', conc: 0.1, strong: true },
+      jump: '约 pH 7.8–9.7', jumpRange: [7.8, 9.7], eqNote: '弱酸强碱，计量点生成醋酸钠，水解显碱性，pH ≈ 8.72' },
+    'hcl-nh3': { name: '盐酸 + 氨水', defaultInd: 'methyl',
+      flask: { kind: 'acid', label: 'HCl', conc: 0.1, vol: 20, strong: true },
+      burette: { kind: 'base', label: 'NH₃·H₂O', conc: 0.1, strong: false, Kb: 1.8e-5, short: 'NH₃', conj: 'NH₄⁺' },
+      jump: '约 pH 4.3–6.2', jumpRange: [4.3, 6.2], eqNote: '强酸弱碱，计量点生成氯化铵，水解显酸性，pH ≈ 5.28' },
+    'hcl-naoh-rev': { name: '盐酸滴定氢氧化钠', defaultInd: 'phenol',
+      flask: { kind: 'base', label: 'NaOH', conc: 0.1, vol: 20, strong: true },
+      burette: { kind: 'acid', label: 'HCl', conc: 0.1, strong: true },
+      jump: '约 pH 4.3–9.7', jumpRange: [4.3, 9.7], eqNote: '强酸强碱，计量点 pH = 7.00' },
+    'hcl-nh3-rev': { name: '盐酸滴定氨水', defaultInd: 'methyl',
+      flask: { kind: 'base', label: 'NH₃·H₂O', conc: 0.1, vol: 20, strong: false, Kb: 1.8e-5, short: 'NH₃', conj: 'NH₄⁺' },
+      burette: { kind: 'acid', label: 'HCl', conc: 0.1, strong: true },
+      jump: '约 pH 4.3–6.2', jumpRange: [4.3, 6.2], eqNote: '强酸弱碱，计量点生成氯化铵，水解显酸性，pH ≈ 5.28' }
+  };
+  var INDICATORS = {
+    phenol: { name: '酚酞', range: [8.2, 10.0] },
+    methyl: { name: '甲基橙', range: [3.1, 4.4] }
+  };
+  var sysId = 'hcl-naoh', indId = 'phenol';
+  function SYS() { return SYSTEMS[sysId]; }
+  function IND() { return INDICATORS[indId]; }
+  function FLASK() { return SYS().flask; }
+  function BURETTE() { return SYS().burette; }
+  function ACID() { return FLASK().kind === 'acid' ? FLASK() : BURETTE(); }
+  function BASE() { return FLASK().kind === 'base' ? FLASK() : BURETTE(); }
+  // ---- 分布分数 α：弱酸 HA ⇌ H⁺+A⁻（或弱碱的共轭酸 BH⁺ ⇌ B+H⁺），α 是某形态占总量的分数 ----
+  // 强酸强碱体系没有弱组分，返回 null
+  function weakInfo() {
+    var A = ACID(), B = BASE();
+    if (!A.strong) return { acidLabel: A.short, baseLabel: A.conj, pKa: -Math.log10(A.Ka), inFlask: A === FLASK() };
+    if (!B.strong) return { acidLabel: B.conj, baseLabel: B.short, pKa: -Math.log10(1e-14 / B.Kb), inFlask: B === FLASK() };
+    return null;
+  }
+  function alphaFrac(pH, pKa) {
+    var r = Math.pow(10, pH - pKa);
+    return { acid: 1 / (1 + r), base: r / (1 + r) };
+  }
+  var DROP = 0.05, BURETTE_MAX = 25.00;
+  var vb = 0, autoTimer = null, dropAnim = null;
+
+  // ---- pH 真实计算：电荷守恒 + 平衡常数，二分法求解（三种体系通用） ----
+  // 体系：酸总量 Ca、碱总量 Cb（mol/L）；强酸 Cl⁻ 全电离；弱酸 HA ⇌ H⁺+A⁻（Ka）；
+  // 强碱 Na⁺ 全电离；弱碱 NH₄⁺ ⇌ NH₃+H⁺（Ka = Kw/Kb）。电荷守恒求 [H⁺]。
+  function calcPH(v) {
+    var S = SYS(), F = FLASK(), B = BURETTE(), total = F.vol + v;
+    var nF = F.conc * F.vol / total, nB = B.conc * v / total; // mol/L 分析浓度
+    var Ca = 0, Cb = 0;
+    if (F.kind === 'acid') Ca += nF; else Cb += nF;
+    if (B.kind === 'acid') Ca += nB; else Cb += nB;
+    var A = ACID(), Bs = BASE();
+    var KaA = A.strong ? null : A.Ka;
+    var KaB = Bs.strong ? null : 1e-14 / Bs.Kb; // NH₄⁺ 的 Ka
+    function f(logH) {
+      var h = Math.pow(10, logH);
+      var cat = 0, an = 0;
+      if (Bs.strong) cat += Cb; else cat += Cb * h / (h + KaB); // Na⁺ 或 NH₄⁺
+      if (A.strong) an += Ca; else an += Ca * KaA / (KaA + h); // Cl⁻ 或 CH₃COO⁻
+      return cat + h - an - 1e-14 / h; // 电荷守恒残差，关于 h 单调增
+    }
+    var lo = -14, hi = 0; // pH 14 → 0
+    for (var i = 0; i < 100; i++) {
+      var mid = (lo + hi) / 2;
+      if (f(mid) > 0) hi = mid; else lo = mid;
+    }
+    return -(lo + hi) / 2;
+  }
+  // 由目标 pH 反推滴定体积：pH 随体积单调，二分法；目标 pH 在滴定范围外时钳到两端
+  function volumeForPH(target) {
+    var phLo = calcPH(0), phHi = calcPH(25);
+    var rising = phHi > phLo;
+    if (rising) { if (target <= phLo) return 0; if (target >= phHi) return 25; }
+    else { if (target >= phLo) return 0; if (target <= phHi) return 25; }
+    var lo = 0, hi = 25;
+    for (var i = 0; i < 40; i++) {
+      var mid = (lo + hi) / 2, ph = calcPH(mid);
+      if ((rising && ph < target) || (!rising && ph > target)) lo = mid; else hi = mid;
+    }
+    return Math.round((lo + hi) / 2 / 0.05) * 0.05;
+  }
+  function indicatorColor(ph) {
+    if (indId === 'phenol') {
+      if (ph < 8.2) return { name: '无色', t: 0 };
+      if (ph >= 10) return { name: '粉红', t: 1 };
+      return { name: '浅粉', t: (ph - 8.2) / 1.8 };
+    }
+    if (ph < 3.1) return { name: '红色', t: 0 };
+    if (ph > 4.4) return { name: '黄色', t: 1 };
+    return { name: '橙色', t: (ph - 3.1) / 1.3 };
+  }
+  function flaskFill(ph) {
+    var c = indicatorColor(ph);
+    if (indId === 'phenol') {
+      // 无色时是淡蓝色（看得出有液体），粉红加深：与 #ff4d94 混合
+      var r = Math.round(220 + (255 - 220) * c.t);
+      var g = Math.round(238 + (77 - 238) * c.t);
+      var b = Math.round(242 + (148 - 242) * c.t);
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+    // 甲基橙：红 → 橙 → 黄
+    var stops = [[224, 49, 49], [240, 140, 0], [255, 212, 59]];
+    var x = c.t * 2, i = Math.min(1, Math.floor(x)), f = x - i;
+    var rr = Math.round(stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f);
+    var gg = Math.round(stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f);
+    var bb = Math.round(stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f);
+    return 'rgb(' + rr + ',' + gg + ',' + bb + ')';
+  }
+
+  // ---- 曲线 ----
+  var cv = $('curve'), ctx = cv.getContext('2d');
+  var trace = []; // 已滴过的点 [[v, ph], ...]
+  function curveXY(v, ph) {
+    var padL = 44, padR = 14, padT = 14, padB = 34;
+    var x = padL + (v / 25) * (cv.width - padL - padR);
+    var y = padT + (1 - ph / 14) * (cv.height - padT - padB);
+    return [x, y];
+  }
+  function drawCurve() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    var padL = 44, padR = 14, padT = 14, padB = 34;
+    // 坐标轴
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, cv.height - padB); ctx.lineTo(cv.width - padR, cv.height - padB); ctx.stroke();
+    // 网格 + 刻度
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#666'; ctx.strokeStyle = '#e5e5e5'; ctx.lineWidth = 1;
+    for (var v = 0; v <= 25; v += 5) {
+      var x = curveXY(v, 0)[0];
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, cv.height - padB); ctx.stroke();
+      ctx.fillText(v + '', x - 4, cv.height - padB + 16);
+    }
+    for (var p = 0; p <= 14; p += 2) {
+      var y = curveXY(0, p)[1];
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cv.width - padR, y); ctx.stroke();
+      ctx.fillText(p + '', padL - 18, y + 4);
+    }
+    ctx.fillText('V(' + BURETTE().label + ') / mL', cv.width - 110, cv.height - 6);
+    ctx.fillText('pH', 8, padT + 4);
+    // 理论曲线（灰色细线）
+    ctx.strokeStyle = '#c0c8ca'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (var vv = 0; vv <= 25.001; vv += 0.1) {
+      var pt = curveXY(vv, calcPH(vv));
+      if (vv === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]);
+    }
+    ctx.stroke();
+    // 计量点虚线
+    var pHeq = calcPH(20);
+    var eq = curveXY(20, pHeq);
+    ctx.strokeStyle = '#1f7a8c'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(eq[0], cv.height - padB); ctx.lineTo(eq[0], eq[1]); ctx.lineTo(padL, eq[1]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#1f7a8c'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('计量点 (20.00, ' + pHeq.toFixed(2) + ')', eq[0] - 158, eq[1] - 8);
+    // 突跃范围标注
+    ctx.fillStyle = '#999'; ctx.font = '11px sans-serif';
+    ctx.fillText('突跃' + SYS().jump, eq[0] + 8, curveXY(20, Math.min(6, pHeq - 1))[1]);
+    // 实际轨迹（彩色粗线）
+    if (trace.length > 1) {
+      ctx.strokeStyle = '#e8590c'; ctx.lineWidth = 3; ctx.beginPath();
+      trace.forEach(function (pt, i) {
+        var xy = curveXY(pt[0], pt[1]);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]); else ctx.lineTo(xy[0], xy[1]);
+      });
+      ctx.stroke();
+      var last = trace[trace.length - 1], lp = curveXY(last[0], last[1]);
+      ctx.fillStyle = '#e8590c';
+      ctx.beginPath(); ctx.arc(lp[0], lp[1], 5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // ---- 离子浓度曲线：c(H⁺)、c(Na⁺)、c(Cl⁻)、c(OH⁻) 随滴加体积变化 ----
+  var spCv = $('speciesCurve'), spCtx = spCv.getContext('2d');
+  function speciesConcs(v) {
+    var S = SYS(), F = FLASK(), B = BURETTE(), total = F.vol + v;
+    var nF = F.conc * F.vol / total, nB = B.conc * v / total;
+    var Ca = 0, Cb = 0;
+    if (F.kind === 'acid') Ca += nF; else Cb += nF;
+    if (B.kind === 'acid') Ca += nB; else Cb += nB;
+    var h = Math.pow(10, -calcPH(v));
+    var A = ACID(), Bs = BASE();
+    var cat, an, catLabel, anLabel;
+    if (Bs.strong) { cat = Cb; catLabel = 'Na⁺'; }
+    else { var KaB = 1e-14 / Bs.Kb; cat = Cb * h / (h + KaB); catLabel = 'NH₄⁺'; }
+    if (A.strong) { an = Ca; anLabel = 'Cl⁻'; }
+    else { an = Ca * A.Ka / (A.Ka + h); anLabel = 'CH₃COO⁻'; }
+    return { H: h, Cat: cat, An: an, OH: 1e-14 / h, catLabel: catLabel, anLabel: anLabel };
+  }
+  function fmtConc(c) {
+    if (c === 0) return '0';
+    if (c >= 0.01) return c.toFixed(3);
+    if (c >= 0.001) return c.toFixed(4);
+    var e = Math.floor(Math.log10(c)), m = c / Math.pow(10, e);
+    if (m.toFixed(1) === '10.0') { m = 1.0; e += 1; } // 9.99…×10⁻¹⁴ 别写成 10.0×10⁻¹⁴
+    var sup = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return m.toFixed(1) + '×10' + String(e).split('').map(function (ch) { return sup[ch]; }).join('');
+  }
+  function speciesMain(v) {
+    // 按实际浓度列出主要离子（阈值 10⁻⁶ mol/L），反向滴定里瓶里是碱，不能写 H⁺
+    var s = speciesConcs(v);
+    var parts = [];
+    if (s.H > 1e-6) parts.push('H⁺');
+    if (s.Cat > 1e-6) parts.push(s.catLabel);
+    if (s.An > 1e-6) parts.push(s.anLabel);
+    if (s.OH > 1e-6) parts.push('OH⁻');
+    var t = parts.join('、');
+    if (s.H <= 1e-6 && s.OH <= 1e-6) t += '（只有水和盐）';
+    return t || (s.catLabel + '、' + s.anLabel);
+  }
+  // 纵轴用对数坐标：H⁺/OH⁻ 跨 10⁻¹⁴–10⁻¹，线性坐标下几乎贴着轴看不见
+  var LOG_MIN = -14, LOG_MAX = -1;
+  function logC(c) { return Math.max(LOG_MIN, Math.min(LOG_MAX, Math.log10(Math.max(c, 1e-14)))); }
+  function powLabel(e) {
+    var sup = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return '10' + String(e).split('').map(function (ch) { return sup[ch]; }).join('');
+  }
+  function drawSpecies() {
+    var W = spCv.width, H = spCv.height, padL = 52, padR = 14, padT = 14, padB = 58;
+    function xy(v, c) {
+      return [padL + (v / 25) * (W - padL - padR), padT + (1 - (logC(c) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * (H - padT - padB)];
+    }
+    spCtx.clearRect(0, 0, W, H);
+    spCtx.strokeStyle = '#333'; spCtx.lineWidth = 1.5;
+    spCtx.beginPath(); spCtx.moveTo(padL, padT); spCtx.lineTo(padL, H - padB); spCtx.lineTo(W - padR, H - padB); spCtx.stroke();
+    spCtx.font = '11px sans-serif'; spCtx.fillStyle = '#666'; spCtx.strokeStyle = '#e5e5e5'; spCtx.lineWidth = 1;
+    for (var v = 0; v <= 25; v += 5) {
+      var x = xy(v, 0)[0];
+      spCtx.beginPath(); spCtx.moveTo(x, padT); spCtx.lineTo(x, H - padB); spCtx.stroke();
+      spCtx.fillText(v + '', x - 4, H - padB + 16);
+    }
+    for (var e = LOG_MAX; e >= LOG_MIN + 1; e -= 2) {
+      var y = xy(0, Math.pow(10, e))[1];
+      spCtx.beginPath(); spCtx.moveTo(padL, y); spCtx.lineTo(W - padR, y); spCtx.stroke();
+      spCtx.fillText(powLabel(e), padL - 34, y + 4);
+    }
+    spCtx.fillText('V(' + BURETTE().label + ') / mL', W - 110, H - 12);
+    spCtx.fillText('c / mol·L⁻¹', 2, padT + 4);
+    // 计量点虚线
+    var eq = xy(20, 0);
+    spCtx.strokeStyle = '#1f7a8c'; spCtx.setLineDash([5, 4]); spCtx.lineWidth = 1;
+    spCtx.beginPath(); spCtx.moveTo(eq[0], H - padB); spCtx.lineTo(eq[0], padT); spCtx.stroke();
+    spCtx.setLineDash([]);
+    var lbl = speciesConcs(0);
+    var lines = [
+      { key: 'H',  color: '#e8590c', label: 'c(H⁺)' },
+      { key: 'Cat', color: '#1f7a8c', label: 'c(' + lbl.catLabel + ')' },
+      { key: 'An', color: '#37b24d', label: 'c(' + lbl.anLabel + ')' },
+      { key: 'OH', color: '#7048e8', label: 'c(OH⁻)' }
+    ];
+    lines.forEach(function (L) {
+      spCtx.strokeStyle = L.color; spCtx.lineWidth = 2;
+      spCtx.beginPath();
+      for (var vv = 0; vv <= 25.001; vv += 0.1) {
+        var pt = xy(vv, speciesConcs(vv)[L.key]);
+        if (vv === 0) spCtx.moveTo(pt[0], pt[1]); else spCtx.lineTo(pt[0], pt[1]);
+      }
+      spCtx.stroke();
+    });
+    // 当前位置的点
+    var cur = speciesConcs(vb);
+    lines.forEach(function (L) {
+      var pt = xy(vb, cur[L.key]);
+      spCtx.fillStyle = L.color;
+      spCtx.beginPath(); spCtx.arc(pt[0], pt[1], 4, 0, Math.PI * 2); spCtx.fill();
+    });
+    // 图例放到底部横轴下方，不再挡住贴着顶部的曲线
+    spCtx.font = 'bold 12px sans-serif';
+    var lx = padL + 8, ly = H - 16;
+    lines.forEach(function (L, i) {
+      var x = lx + i * 96;
+      spCtx.strokeStyle = L.color; spCtx.lineWidth = 3;
+      spCtx.beginPath(); spCtx.moveTo(x, ly); spCtx.lineTo(x + 18, ly); spCtx.stroke();
+      spCtx.fillStyle = '#333';
+      spCtx.fillText(L.label, x + 22, ly + 4);
+    });
+  }
+
+  // ---- 分布曲线 (α)：弱酸/弱碱两种形态随 pH 的百分数 ----
+  var distCv = $('distCurve'), distCtx = distCv.getContext('2d');
+  function drawDist() {
+    var W = distCv.width, H = distCv.height, padL = 52, padR = 14, padT = 14, padB = 58;
+    function xy(pH, pct) { return [padL + (pH / 14) * (W - padL - padR), padT + (1 - pct / 100) * (H - padT - padB)]; }
+    distCtx.clearRect(0, 0, W, H);
+    var info = weakInfo();
+    if (!info) {
+      distCtx.font = '15px sans-serif'; distCtx.fillStyle = '#888'; distCtx.textAlign = 'center';
+      distCtx.fillText('这个体系是强酸滴强碱，没有弱酸 / 弱碱的两种形态，', W / 2, H / 2 - 12);
+      distCtx.fillText('分布曲线只在醋酸或氨水体系里才有意义。', W / 2, H / 2 + 14);
+      distCtx.textAlign = 'left';
+      return;
+    }
+    distCtx.strokeStyle = '#333'; distCtx.lineWidth = 1.5;
+    distCtx.beginPath(); distCtx.moveTo(padL, padT); distCtx.lineTo(padL, H - padB); distCtx.lineTo(W - padR, H - padB); distCtx.stroke();
+    distCtx.font = '11px sans-serif'; distCtx.fillStyle = '#666'; distCtx.strokeStyle = '#e5e5e5'; distCtx.lineWidth = 1;
+    for (var p = 0; p <= 14; p += 2) {
+      var x = xy(p, 0)[0];
+      distCtx.beginPath(); distCtx.moveTo(x, padT); distCtx.lineTo(x, H - padB); distCtx.stroke();
+      distCtx.fillText(p + '', x - 4, H - padB + 16);
+    }
+    for (var pct = 0; pct <= 100; pct += 25) {
+      var y = xy(0, pct)[1];
+      distCtx.beginPath(); distCtx.moveTo(padL, y); distCtx.lineTo(W - padR, y); distCtx.stroke();
+      distCtx.fillText(pct + '%', padL - 34, y + 4);
+    }
+    distCtx.fillText('pH', W - 40, H - 12);
+    distCtx.fillText('α / %', 2, padT + 4);
+    // 50% 横虚线 + pKa 竖虚线（两条线在这里交叉，都是 50%）
+    distCtx.strokeStyle = '#999'; distCtx.setLineDash([5, 4]); distCtx.lineWidth = 1;
+    distCtx.beginPath(); distCtx.moveTo(padL, xy(0, 50)[1]); distCtx.lineTo(W - padR, xy(0, 50)[1]); distCtx.stroke();
+    var pkX = xy(info.pKa, 0)[0];
+    distCtx.beginPath(); distCtx.moveTo(pkX, padT); distCtx.lineTo(pkX, H - padB); distCtx.stroke();
+    distCtx.setLineDash([]);
+    distCtx.fillStyle = '#1f7a8c';
+    distCtx.fillText('pKa = ' + info.pKa.toFixed(2), Math.min(pkX + 6, W - 90), padT + 12);
+    var lines = [
+      { key: 'acid', color: '#e67e22', label: 'α(' + info.acidLabel + ')' },
+      { key: 'base', color: '#1f7a8c', label: 'α(' + info.baseLabel + ')' }
+    ];
+    lines.forEach(function (L) {
+      distCtx.strokeStyle = L.color; distCtx.lineWidth = 2;
+      distCtx.beginPath();
+      for (var ph = 0; ph <= 14.001; ph += 0.1) {
+        var a = alphaFrac(ph, info.pKa)[L.key] * 100;
+        var pt = xy(ph, a);
+        if (ph === 0) distCtx.moveTo(pt[0], pt[1]); else distCtx.lineTo(pt[0], pt[1]);
+      }
+      distCtx.stroke();
+    });
+    // 当前 pH 竖线 + 两点
+    var curPH = calcPH(vb), cur = alphaFrac(curPH, info.pKa);
+    var cx = xy(curPH, 0)[0];
+    distCtx.strokeStyle = '#666'; distCtx.setLineDash([3, 3]); distCtx.lineWidth = 1;
+    distCtx.beginPath(); distCtx.moveTo(cx, padT); distCtx.lineTo(cx, H - padB); distCtx.stroke();
+    distCtx.setLineDash([]);
+    lines.forEach(function (L) {
+      var pt = xy(curPH, cur[L.key] * 100);
+      distCtx.fillStyle = L.color;
+      distCtx.beginPath(); distCtx.arc(pt[0], pt[1], 4, 0, Math.PI * 2); distCtx.fill();
+    });
+    // 图例放到底部横轴下方
+    distCtx.font = 'bold 12px sans-serif';
+    var lx = padL + 8, ly = H - 16;
+    lines.forEach(function (L, i) {
+      var x = lx + i * 180;
+      distCtx.strokeStyle = L.color; distCtx.lineWidth = 3;
+      distCtx.beginPath(); distCtx.moveTo(x, ly); distCtx.lineTo(x + 18, ly); distCtx.stroke();
+      distCtx.fillStyle = '#333';
+      distCtx.fillText(L.label, x + 22, ly + 4);
+    });
+  }
+
+  // ---- 分布分数读数 + 解说 ----
+  function renderDist() {
+    var info = weakInfo();
+    var ph = calcPH(vb);
+    if (!info) {
+      $('distReadouts').innerHTML = '<div class="ro"><div class="k">当前体系</div><div class="v" style="font-size:15px;">强酸强碱，无分布曲线</div></div>';
+      $('distNote').textContent = '分布曲线只在有弱酸或弱碱的体系里才有意义。';
+      $('distInfo').innerHTML = '<p>这个体系是强酸滴强碱，酸和碱都完全电离，没有“两种形态”可以分布，所以没有分布曲线。</p><p>换到醋酸或氨水体系试试：弱酸 HAc 和它的共轭碱 Ac⁻（或 NH₄⁺ 和 NH₃）会随着 pH 此消彼长，分布曲线就出来了。</p>';
+      return;
+    }
+    var a = alphaFrac(ph, info.pKa);
+    $('distReadouts').innerHTML =
+      '<div class="ro"><div class="k"><span style="color:#e67e22">●</span> α(' + info.acidLabel + ')</div><div class="v" style="font-size:17px;">' + (a.acid * 100).toFixed(1) + ' <small>%</small></div></div>' +
+      '<div class="ro"><div class="k"><span style="color:#1f7a8c">●</span> α(' + info.baseLabel + ')</div><div class="v" style="font-size:17px;">' + (a.base * 100).toFixed(1) + ' <small>%</small></div></div>' +
+      '<div class="ro"><div class="k">当前 pH</div><div class="v" style="font-size:17px;">' + ph.toFixed(2) + '</div></div>';
+    $('distNote').textContent = '横轴是 pH，纵轴是每种形态占的百分数。两条线交在 pH = pKa（' + info.pKa.toFixed(2) + '）处，都是 50%。竖虚线是当前 pH。点曲线任意位置，可以跳到对应 pH 的滴定体积。';
+    var reach = info.inFlask
+      ? '<li>点一下曲线，可以直接跳到对应 pH 的滴定体积——pH = pKa 那一点，正好是半中和（10.00 mL）。</li>'
+      : '<li>注意：这个体系里弱碱在滴定管里，pH 最高只能到 ' + calcPH(25).toFixed(2) + '，到不了 pKa ' + info.pKa.toFixed(2) + '，两条线交的那一点滴不到；换成盐酸滴定氨水，半中和时 pH 正好等于 pKa。</li>';
+    $('distInfo').innerHTML =
+      '<p>当前 pH = <b>' + ph.toFixed(2) + '</b>，pKa = <b>' + info.pKa.toFixed(2) + '</b>，' + info.acidLabel + ' 占 <b>' + (a.acid * 100).toFixed(1) + '%</b>，' + info.baseLabel + ' 占 <b>' + (a.base * 100).toFixed(1) + '%</b>。</p>' +
+      '<ol class="facts"><li>α 是某种形态占弱酸（或弱碱）总量的分数，两种形态加起来永远是 100%。</li>' +
+      '<li>pH = pKa 时，两种形态各占一半（50%），两条线在这里交叉。</li>' +
+      '<li>pH 比 pKa 小，酸式占多数；pH 比 pKa 大，碱式占多数。</li>' + reach + '</ol>';
+  }
+
+  // ---- 刷新全部显示 ----
+  function render() {
+    var ph = calcPH(vb);
+    var c = indicatorColor(ph);
+    volAddedEl.textContent = vb.toFixed(2);
+    phValEl.textContent = ph.toFixed(2);
+    phenolEl.textContent = c.name;
+    var nLeft = Math.max(0, FLASK().conc * FLASK().vol - BURETTE().conc * vb);
+    hclLeftEl.textContent = nLeft.toFixed(2);
+    phDot.style.left = (ph / 14 * 100).toFixed(1) + '%';
+    // 滴定管液面：0 mL 在 y=30，25 mL 在 y=245，液面随 vb 下降
+    var pxPerMl = 215 / 25;
+    var top = 30 + vb * pxPerMl;
+    buretteLiquid.setAttribute('y', top);
+    buretteLiquid.setAttribute('height', Math.max(0, 248 - top));
+    buretteLeft.textContent = '管内剩余 ' + (BURETTE_MAX - vb).toFixed(2) + ' mL';
+    flaskLiquid.setAttribute('fill', flaskFill(ph));
+    // 锥形瓶液面：瓶内体积 20→45 mL，液面从瓶底往上升
+    // 瓶身：底 y=440 半宽 65px，颈口 y=332 半宽 14px，半宽随高度线性收窄
+    var totalVol = FLASK().vol + vb;
+    var lh = 18 + (totalVol - 20) / 25 * 40; // 液层高度 px：20 mL 时 18px，45 mL 时 58px
+    var yTop = 440 - lh;
+    var halfW = Math.max(14, 65 - (440 - yTop) * (51 / 108));
+    var d = 'M' + (140 - halfW).toFixed(1) + ' ' + yTop + ' L' + (140 + halfW).toFixed(1) + ' ' + yTop + ' L205 440 L75 440 Z';
+    flaskLiquid.setAttribute('d', d);
+    flaskVol.textContent = '瓶内体积 ' + (FLASK().vol + vb).toFixed(2) + ' mL';
+    var pHeq = calcPH(20), indName = IND().name;
+    var initColor = indicatorColor(calcPH(0)).name; // 滴定开始时的颜色，反向滴定里指示剂一开始就是有色的
+    if (vb === 0) statusEl.textContent = '未开始滴定。锥形瓶内 pH = ' + ph.toFixed(2) + '，' + indName + '呈' + c.name + '。';
+    else if (vb < 20) statusEl.textContent = '正在滴定：' + (FLASK().kind === 'acid' ? '酸被不断中和，pH 缓慢上升' : '碱被不断中和，pH 缓慢下降') + '（' + ph.toFixed(2) + '）。注意看突跃！';
+    else if (vb === 20) statusEl.textContent = '到达化学计量点！恰好完全中和，pH = ' + ph.toFixed(2) + '。';
+    else if (c.name === initColor) statusEl.textContent = '刚过计量点，pH 已跳到 ' + ph.toFixed(2) + '，但' + indName + '还是' + c.name + '——还没变色，终点还没到。';
+    else statusEl.textContent = indName + '变' + c.name + '了！这就是滴定终点，pH = ' + ph.toFixed(2) + '。';
+    // 离子浓度读数 + 离子浓度曲线
+    var sp = speciesConcs(vb);
+    $('spH').textContent = fmtConc(sp.H);
+    $('spNa').textContent = fmtConc(sp.Cat);
+    $('spCl').textContent = fmtConc(sp.An);
+    $('spOH').textContent = fmtConc(sp.OH);
+    $('spH2O').textContent = 'c(H⁺)·c(OH⁻) = 10⁻¹⁴';
+    $('spMain').textContent = speciesMain(vb);
+    $('catLabel').textContent = 'c(' + sp.catLabel + ')';
+    $('anLabel').textContent = 'c(' + sp.anLabel + ') 酸根离子';
+    $('indStateLabel').textContent = indName + '颜色';
+    drawSpecies();
+    drawCurve();
+    drawDist();
+    renderDist();
+  }
+
+  function addDrop() {
+    if (vb >= BURETTE_MAX) { stopAuto(); return false; }
+    vb = Math.min(BURETTE_MAX, Math.round((vb + DROP) * 100) / 100);
+    trace.push([vb, calcPH(vb)]);
+    animateDrop();
+    render();
+    return true;
+  }
+  function animateDrop() {
+    if (dropAnim) clearInterval(dropAnim);
+    var y = 316, r = 6;
+    // 落到锥形瓶液面再消失（液面随体积上升），不再刚进瓶口就没了
+    var yTarget = 440 - (18 + vb * 1.6);
+    dropEl.setAttribute('r', r); dropEl.setAttribute('cy', y);
+    dropAnim = setInterval(function () {
+      y += 9;
+      if (y >= yTarget) { dropEl.setAttribute('r', 0); clearInterval(dropAnim); dropAnim = null; return; }
+      dropEl.setAttribute('cy', y);
+    }, 30);
+  }
+  function stopAuto() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('btnAuto').textContent = '▶ 自动滴定'; }
+  }
+  function speedMs() {
+    // 滑条 1–10 就是每秒几滴：1 滴/秒 → 1000ms，10 滴/秒 → 100ms
+    var s = parseInt($('speed').value, 10);
+    return Math.round(1000 / s);
+  }
+  function updateSpeedLabel() {
+    $('speedLabel').textContent = '约 ' + Math.round(1000 / speedMs() * 10) / 10 + ' 滴/秒';
+  }
+  function setVolume(v) {
+    stopAuto();
+    vb = Math.max(0, Math.min(BURETTE_MAX, Math.round(v * 100) / 100));
+    trace = [];
+    for (var x = 0.05; x <= vb + 1e-9; x += 0.05) trace.push([Math.round(x * 100) / 100, calcPH(Math.round(x * 100) / 100)]);
+    if (vb === 0) trace = [];
+    render();
+  }
+  function resetAll() {
+    stopAuto();
+    vb = 0; trace = [];
+    render();
+  }
+
+  $('btnDrop').addEventListener('click', addDrop);
+  $('btnFast').addEventListener('click', function () {
+    for (var i = 0; i < 20; i++) if (!addDrop()) break;
+  });
+  $('btnAuto').addEventListener('click', function () {
+    if (autoTimer) { stopAuto(); return; }
+    if (vb >= BURETTE_MAX) resetAll();
+    $('btnAuto').textContent = '⏸ 停止';
+    autoTimer = setInterval(function () { if (!addDrop()) stopAuto(); }, speedMs());
+  });
+  $('btnReset').addEventListener('click', resetAll);
+  $('speed').addEventListener('input', function () {
+    updateSpeedLabel();
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = setInterval(function () { if (!addDrop()) stopAuto(); }, speedMs()); }
+  });
+  updateSpeedLabel();
+  document.querySelectorAll('.jump').forEach(function (b) {
+    b.addEventListener('click', function () { setVolume(parseFloat(b.getAttribute('data-v'))); });
+  });
+
+  // ---- 点曲线直接跳体积：pH 曲线和离子浓度曲线都能点 ----
+  function canvasVolume(canvas, padL, padR, clientX) {
+    var rect = canvas.getBoundingClientRect();
+    var x = (clientX - rect.left) * (canvas.width / rect.width); // 显示缩放换算回画布坐标
+    var v = (x - padL) / (canvas.width - padL - padR) * 25;
+    return Math.max(0, Math.min(25, Math.round(v / 0.05) * 0.05));
+  }
+  cv.addEventListener('click', function (e) { setVolume(canvasVolume(cv, 44, 14, e.clientX)); });
+  spCv.addEventListener('click', function (e) { setVolume(canvasVolume(spCv, 52, 14, e.clientX)); });
+  // 点分布曲线：横轴是 pH，反推到对应体积（pH 在滴定范围外时钳到两端）
+  distCv.addEventListener('click', function (e) {
+    if (!weakInfo()) return;
+    var rect = distCv.getBoundingClientRect();
+    var x = (e.clientX - rect.left) * (distCv.width / rect.width);
+    var pH = (x - 52) / (distCv.width - 52 - 14) * 14;
+    setVolume(volumeForPH(Math.max(0, Math.min(14, pH))));
+  });
+
+  // ---- 自己拉动：滑块直接设定已滴体积 ----
+  var volSlider = $('volSlider'), volSliderVal = $('volSliderVal');
+  volSlider.addEventListener('input', function () {
+    setVolume(parseFloat(volSlider.value));
+  });
+
+  // ---- 自己拉动：按住活塞往下拽开，松手关闭 ----
+  var tapHit = $('tapHit'), tapTimer = null, tapOpen = 0, tapStartY = 0, tapDragging = false, buretteId = 'alkaline';
+  function tapTick() {
+    if (!tapDragging || tapOpen <= 0.05) return;
+    if (!addDrop()) { tapSet(0); return; } // 滴定管滴满了就停
+    var ms = Math.round(1100 - tapOpen * 980); // 拽开越大滴得越快：约 1100ms → 120ms 一滴
+    tapTimer = setTimeout(tapTick, ms);
+  }
+  function tapSet(open) {
+    tapOpen = Math.max(0, Math.min(1, open));
+    if (buretteId === 'alkaline') {
+      // 夹子往下拽开（离开玻璃珠），玻璃珠跟着往下让开一点，液体从缝里流过
+      $('clampGroup').setAttribute('transform', 'translate(0 ' + (tapOpen * 10).toFixed(0) + ')');
+      $('glassBead').setAttribute('transform', 'translate(0 ' + (tapOpen * 3).toFixed(0) + ')');
+    } else {
+      // 酸式：手柄绕活塞中心转开
+      $('handleGroup').setAttribute('transform', 'rotate(' + (tapOpen * 90).toFixed(0) + ' 140 257)');
+    }
+    if (tapOpen > 0.05 && !tapTimer) tapTimer = setTimeout(tapTick, 300);
+    if (tapOpen <= 0.05 && tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+  }
+  tapHit.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    tapDragging = true; tapStartY = e.clientY;
+    tapHit.classList.add('dragging');
+    tapHit.setPointerCapture(e.pointerId);
+  });
+  tapHit.addEventListener('pointermove', function (e) {
+    if (!tapDragging) return;
+    tapSet((e.clientY - tapStartY) / 60); // 往下拽 60px = 全开
+  });
+  function tapEnd() {
+    if (!tapDragging) return;
+    tapDragging = false;
+    tapHit.classList.remove('dragging');
+    tapSet(0);
+  }
+  tapHit.addEventListener('pointerup', tapEnd);
+  tapHit.addEventListener('pointercancel', tapEnd);
+
+  // ---- 换滴定管：碱式（乳胶管+玻璃珠）/ 酸式（玻璃活塞） ----
+  function refreshTapHint() {
+    var T = BURETTE().label;
+    $('tapHint').textContent = buretteId === 'acid'
+      ? '左右拖滑块，直接把 ' + T + ' 加到任意体积；也可以按住活塞手柄往下拽，转动活塞打开，拽开多大、滴多快由你定，松手活塞转回、停住。'
+      : '左右拖滑块，直接把 ' + T + ' 加到任意体积；也可以按住乳胶管上的夹子往下拽，拽开多大、滴多快由你定，松手夹子就弹回去夹住玻璃珠、停住。';
+  }
+  function applyBurette() {
+    var acid = buretteId === 'acid';
+    $('alkalineParts').style.display = acid ? 'none' : '';
+    $('acidParts').style.display = acid ? '' : 'none';
+    $('partLabel').style.display = acid ? 'none' : '';
+    $('buretteTitle').textContent = acid ? '酸式滴定管' : '碱式滴定管';
+    // 滴定管与滴定剂必须匹配：酸式装酸，碱式装碱；错了就警告
+    var T = BURETTE(), warn = $('buretteWarn');
+    if (acid && T.kind === 'base') {
+      warn.style.display = '';
+      warn.textContent = '⚠️ 酸式滴定管不能装碱液！本实验滴定管里装的是 ' + T.label + '，会腐蚀玻璃活塞、粘住打不开。装碱液必须用碱式滴定管。';
+    } else if (!acid && T.kind === 'acid') {
+      warn.style.display = '';
+      warn.textContent = '⚠️ 碱式滴定管不能装酸性溶液！本实验滴定管里装的是 ' + T.label + '，会腐蚀乳胶管。装酸液必须用酸式滴定管。';
+    } else {
+      warn.style.display = 'none';
+    }
+    refreshTapHint();
+    tapSet(0);
+  }
+  $('buretteSelect').addEventListener('change', function () {
+    buretteId = $('buretteSelect').value;
+    applyBurette();
+    refreshPicker();
+  });
+
+  // 滑块跟随体积变化（按钮/快进/自动滴定时也同步）
+  var _render = render;
+  render = function () {
+    _render();
+    if (document.activeElement !== volSlider) volSlider.value = vb.toFixed(2);
+    volSliderVal.textContent = vb.toFixed(2) + ' mL';
+  };
+
+  // ---- 换试剂 / 换指示剂 ----
+  function renderFacts() {
+    var S = SYS(), pHeq = calcPH(20);
+    var ph0 = calcPH(0).toFixed(2), ph1995 = calcPH(19.95).toFixed(2), ph2005 = calcPH(20.05).toFixed(2);
+    var ind = IND(), jr = SYS().jumpRange;
+    // 指示剂合不合适，看变色范围落不落在滴定突跃里（不是看计量点 pH 本身）
+    var ok = ind.range[1] >= jr[0] && ind.range[0] <= jr[1];
+    var rising = FLASK().kind === 'acid'; // pH 随滴加上升还是下降，变色顺序反过来
+    var colorText = indId === 'phenol'
+      ? (rising ? '由无色变浅粉再变粉红，终点以浅粉色 30 秒不褪为准。' : '由粉红变浅粉再变无色，终点以粉红色刚好褪去为准。')
+      : (rising ? '由红变橙再变黄，终点以橙色为准。' : '由黄变橙再变红，终点以橙色为准。');
+    $('factsList').innerHTML =
+      '<li><b>化学计量点：</b>滴加' + BURETTE().label + ' 20.00 mL 时恰好完全中和，' + S.eqNote + '。</li>' +
+      '<li><b>滴定突跃：</b>计量点附近 pH 急剧变化，' + S.jump + '。只多一滴（0.05 mL），pH 就从 ' + ph1995 + ' 跳到 ' + ph2005 + '——这就是“一滴定终点”。</li>' +
+      '<li><b>' + ind.name + '变色范围：</b>pH ' + ind.range[0] + '–' + ind.range[1] + '。' + colorText +
+      (ok ? '' : ' <b style="color:#c92a2a;">注意：' + ind.name + '的变色范围不在滴定突跃（' + S.jump + '）内，误差大，不建议用这个指示剂。</b>') + '</li>' +
+      '<li><b>读数规则：</b>滴定管读数保留两位小数（精确到 0.01 mL，末位估读），滴定前、终点各读一次，相减得消耗体积。</li>' +
+      '<li><b>指示剂怎么选：</b>指示剂的变色范围要落在滴定突跃内。' + S.name + '的计量点 pH 为 ' + pHeq.toFixed(2) + '，滴定前 pH 为 ' + ph0 + '。</li>';
+  }
+  function applySystem(reset, pairBurette) {
+    var S = SYS();
+    $('pageTitle').textContent = '— 0.1 mol/L ' + BURETTE().label + ' 滴定 20.00 mL 0.1 mol/L ' + FLASK().label;
+    document.title = '酸碱滴定互动实验 — 0.1 mol/L ' + BURETTE().label + ' 滴定 ' + FLASK().label + '（' + IND().name + '）';
+    $('sysSub').textContent = '0.1 mol/L ' + BURETTE().label + ' 滴定 20.00 mL 0.1 mol/L ' + FLASK().label + ' · 每滴 0.05 mL · 酸碱按 1:1 反应';
+    $('buretteLabel').textContent = '0.1 mol/L ' + BURETTE().label;
+    $('volAddedLabel').textContent = '已滴 ' + BURETTE().label + ' 体积';
+    $('flaskLabel').textContent = '20.00 mL 0.1 mol/L';
+    $('flaskAcid').textContent = FLASK().label;
+    $('curveNote').textContent = '灰色细线为理论曲线；彩色粗线为你实际滴过的轨迹。虚线交点为化学计量点（20.00 mL，pH ' + calcPH(20).toFixed(2) + '）。点曲线任意位置，可直接跳到那个体积。';
+    var sp0 = speciesConcs(0);
+    var anNote;
+    if (ACID().strong) {
+      anNote = ACID() === FLASK()
+        ? '，物质的量一直是 2.00 mmol 不变，但体积越加越大、被稀释了，浓度从 0.100 缓慢降到 0.044。'
+        : '，随滴加不断进入锥形瓶，物质的量从 0 增到 2.50 mmol，浓度从 0 升到约 0.056。';
+    } else {
+      anNote = '，滴定中由弱酸电离出来，浓度不断上升，计量点后随体积增大略有下降。';
+    }
+    var catNote = BASE() === BURETTE() ? '上升；' : (BASE().strong ? '随稀释缓慢下降；' : '先上升、计量点后略有下降；');
+    var hNote = FLASK().kind === 'acid' ? 'c(H⁺) 从 ' + fmtConc(sp0.H) + ' 下降，计量点附近陡降；' : 'c(H⁺) 从 ' + fmtConc(sp0.H) + ' 上升，计量点附近陡升；';
+    $('speciesNote').textContent = '纵轴是对数坐标（每格 100 倍），浓度单位 mol/L。' + hNote + 'c(OH⁻) ' + (FLASK().kind === 'acid' ? '计量点前几乎为 0，之后陡升；' : '起初很高，随滴加下降，计量点后几乎为 0；') + 'c(' + sp0.catLabel + ') 随滴加' + catNote + 'c(' + sp0.anLabel + ') 是酸根离子' + anNote + '计量点时 c(H⁺) = ' + fmtConc(Math.pow(10, -calcPH(20))) + ' mol/L。点一下曲线，也可以直接跳到那个体积。';
+    var pHeq = calcPH(20), ind = IND(), jr = SYS().jumpRange;
+    var ok = ind.range[1] >= jr[0] && ind.range[0] <= jr[1];
+    var info = '计量点 pH = ' + pHeq.toFixed(2) + '（' + S.eqNote + '），' + ind.name + '变色范围 pH ' + ind.range[0] + '–' + ind.range[1] + (ok ? '落在突跃' + SYS().jump + '内，合适。' : '——不在突跃' + SYS().jump + '内，误差大，建议换指示剂！');
+    var sysInfo = $('sysInfo');
+    sysInfo.textContent = info;
+    sysInfo.style.background = ok ? '#eef6f7' : '#fff0f0';
+    sysInfo.style.borderColor = ok ? '#bcd8dd' : '#f0b0b0';
+    sysInfo.style.color = ok ? '#155' : '#8a1f1f';
+    // 换体系时自动配对正确的滴定管：滴定剂是酸 → 酸式，是碱 → 碱式；只换指示剂时不碰滴定管
+    if (pairBurette !== false) {
+      buretteId = BURETTE().kind === 'acid' ? 'acid' : 'alkaline';
+      $('buretteSelect').value = buretteId;
+      applyBurette();
+    }
+    renderFacts();
+    if (reset) { vb = 0; trace = []; }
+    render();
+  }
+  $('sysSelect').addEventListener('change', function () {
+    sysId = $('sysSelect').value;
+    // 换体系时自动配对合适的指示剂
+    indId = SYS().defaultInd;
+    $('indSelect').value = indId;
+    applySystem(true);
+    refreshPicker();
+  });
+  $('indSelect').addEventListener('change', function () {
+    indId = $('indSelect').value;
+    applySystem(false, false);
+    refreshPicker();
+  });
+
+  // ---- 手机竖屏时提示横屏；点“全屏横屏”尝试全屏 + 锁定横屏 ----
+  // 说明：普通网页没有强制横屏的权力，浏览器只允许在全屏里锁定方向，
+  // 而且 iOS Safari 根本不支持锁定。所以做法是：竖屏手机上盖一层提示，
+  // 用户横过手机就自动消失；点按钮则尽力全屏锁定，锁不住也不报错。
+  var rotateTip = $('rotateTip');
+  function checkOrientation() {
+    var portraitPhone = window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
+    rotateTip.classList.toggle('show', portraitPhone);
+  }
+  window.addEventListener('resize', checkOrientation);
+  window.addEventListener('orientationchange', checkOrientation);
+  checkOrientation();
+  $('btnLandscape').addEventListener('click', function () {
+    var el = document.documentElement;
+    var req = el.requestFullscreen ? el.requestFullscreen() : Promise.reject(new Error('no fullscreen'));
+    Promise.resolve(req).then(function () {
+      if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+    }).catch(function () { /* 锁不住（比如 iOS）就靠用户自己把手机横过来 */ });
+  });
+
+  // ---- 配置选择弹窗：分类 + 搜索 ----
+  var SUM_LABELS = {
+    system: { 'hcl-naoh': '盐酸 + 氢氧化钠', 'hac-naoh': '醋酸 + 氢氧化钠', 'hcl-nh3': '盐酸 + 氨水', 'hcl-naoh-rev': '盐酸滴定氢氧化钠', 'hcl-nh3-rev': '盐酸滴定氨水' },
+    indicator: { phenol: '酚酞', methyl: '甲基橙' },
+    burette: { alkaline: '碱式滴定管', acid: '酸式滴定管' }
+  };
+  var SELECT_ID = { system: 'sysSelect', indicator: 'indSelect', burette: 'buretteSelect' };
+  var SUM_ID = { system: 'sumSystem', indicator: 'sumIndicator', burette: 'sumBurette' };
+  // 刷新顶部一览 + 弹窗里的已选勾：以三个隐藏下拉框的当前值为准（换体系会自动配对指示剂和滴定管）
+  function refreshPicker() {
+    Object.keys(SELECT_ID).forEach(function (cat) {
+      var v = $(SELECT_ID[cat]).value;
+      $(SUM_ID[cat]).textContent = SUM_LABELS[cat][v] || v;
+    });
+    var opts = document.querySelectorAll('#pickerModal .opt');
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      o.classList.toggle('selected', $(SELECT_ID[o.dataset.cat]).value === o.dataset.value);
+    }
+  }
+  var pickerModal = $('pickerModal'), pickerSearch = $('pickerSearch');
+  var activeCat = 'all';
+  function applyPickerFilter() {
+    var q = pickerSearch.value.trim().toLowerCase();
+    var anyVisible = false;
+    var opts = document.querySelectorAll('#pickerModal .opt');
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      var catOk = activeCat === 'all' || o.dataset.cat === activeCat;
+      var hay = (o.textContent + ' ' + (o.dataset.kw || '')).toLowerCase();
+      var qOk = !q || hay.indexOf(q) !== -1;
+      // 边栏每节只筛自己那一类：酸筛体系、指示剂筛指示剂、滴定管筛滴定管
+      var sideOk = true;
+      if (o.dataset.cat === 'system') sideOk = sideFilters.system === 'all' || o.dataset.acid === sideFilters.system;
+      else if (o.dataset.cat === 'indicator') sideOk = sideFilters.indicator === 'all' || o.dataset.value === sideFilters.indicator;
+      else if (o.dataset.cat === 'burette') sideOk = sideFilters.burette === 'all' || o.dataset.value === sideFilters.burette;
+      var show = catOk && qOk && sideOk;
+      o.style.display = show ? '' : 'none';
+      if (show) anyVisible = true;
+    }
+    var groups = document.querySelectorAll('#pickerModal .picker-group');
+    for (var j = 0; j < groups.length; j++) {
+      var g = groups[j];
+      var groupOk = activeCat === 'all' || g.dataset.cat === activeCat;
+      var hasVisible = false;
+      var children = g.querySelectorAll('.opt');
+      for (var k = 0; k < children.length; k++) if (children[k].style.display !== 'none') { hasVisible = true; break; }
+      g.style.display = (groupOk && hasVisible) ? '' : 'none';
+    }
+    // 酸的小分组：组里一个选项都没剩下时，整个小标题也藏起来
+    var subs = document.querySelectorAll('#pickerModal .picker-sub');
+    for (var m = 0; m < subs.length; m++) {
+      var sub = subs[m];
+      var subHasVisible = false;
+      var subChildren = sub.querySelectorAll('.opt');
+      for (var n = 0; n < subChildren.length; n++) if (subChildren[n].style.display !== 'none') { subHasVisible = true; break; }
+      sub.style.display = subHasVisible ? '' : 'none';
+    }
+    $('pickerEmpty').style.display = anyVisible ? 'none' : 'block';
+  }
+  function openPicker(cat) { pickerSearch.value = ''; setActiveTab(cat || 'all'); resetSideFilters(); refreshPicker(); applyPickerFilter(); pickerModal.classList.add('show'); lockBodyScroll(); }
+  function closePicker() { pickerModal.classList.remove('show'); unlockBodyScroll(); }
+  // 锁死后面的页面：body 改 fixed + top 顶住当前滚动位置，页面视觉上不动，滑外面也滑不动
+  var savedScrollY = 0;
+  function lockBodyScroll() {
+    savedScrollY = window.scrollY;
+    document.body.style.position = 'fixed';
+    document.body.style.top = (-savedScrollY) + 'px';
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.classList.add('modal-open');
+  }
+  function unlockBodyScroll() {
+    document.body.classList.remove('modal-open');
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    window.scrollTo(0, savedScrollY);
+  }
+  $('openPicker').addEventListener('click', function () { openPicker('all'); });
+  var sumItems = document.querySelectorAll('[data-open-picker]');
+  for (var s = 0; s < sumItems.length; s++) sumItems[s].addEventListener('click', function () { openPicker(this.dataset.cat); });
+  $('pickerClose').addEventListener('click', closePicker);
+  $('pickerDone').addEventListener('click', closePicker);
+  pickerModal.addEventListener('click', function (e) { if (e.target === pickerModal) closePicker(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pickerModal.classList.contains('show')) closePicker(); });
+  var tabs = document.querySelectorAll('.picker-tabs button');
+  function setActiveTab(cat) {
+    activeCat = cat;
+    for (var u = 0; u < tabs.length; u++) tabs[u].classList.toggle('active', tabs[u].dataset.cat === cat);
+    syncRailToTab();
+  }
+  // 左边边栏跟着右边的分类标签自己换：只显示当前分类那一节
+  function syncRailToTab() {
+    var sections = document.querySelectorAll('.rail-section');
+    for (var s = 0; s < sections.length; s++) sections[s].classList.toggle('show', sections[s].dataset.section === activeCat);
+  }
+  for (var t = 0; t < tabs.length; t++) tabs[t].addEventListener('click', function () {
+    setActiveTab(this.dataset.cat);
+    applyPickerFilter();
+  });
+  // 弹窗里的左侧边栏：酸 / 指示剂 / 滴定管各一节，点哪个只看哪个
+  var sideFilters = { system: 'all', indicator: 'all', burette: 'all' };
+  var railItems = document.querySelectorAll('.rail-item:not(.rail-nav)');
+  function refreshRailActive() {
+    for (var r = 0; r < railItems.length; r++) {
+      var it = railItems[r];
+      it.classList.toggle('active', it.dataset.value === sideFilters[it.dataset.cat]);
+    }
+  }
+  function resetSideFilters() {
+    sideFilters.system = 'all'; sideFilters.indicator = 'all'; sideFilters.burette = 'all';
+    refreshRailActive();
+  }
+  for (var ra = 0; ra < railItems.length; ra++) railItems[ra].addEventListener('click', function () {
+    var cat = this.dataset.cat, value = this.dataset.value;
+    sideFilters[cat] = value;
+    refreshRailActive();
+    setActiveTab(value === 'all' ? 'all' : cat);
+    applyPickerFilter();
+  });
+  // “全部”分类时边栏只列三个分类名，点一个就切到右边那个分类
+  var railNavs = document.querySelectorAll('.rail-nav');
+  for (var rn = 0; rn < railNavs.length; rn++) railNavs[rn].addEventListener('click', function () {
+    setActiveTab(this.dataset.tab);
+    applyPickerFilter();
+  });
+  syncRailToTab();
+  pickerSearch.addEventListener('input', applyPickerFilter);
+  var pickerOpts = document.querySelectorAll('#pickerModal .opt');
+  for (var p = 0; p < pickerOpts.length; p++) pickerOpts[p].addEventListener('click', function () {
+    var sel = $(SELECT_ID[this.dataset.cat]);
+    sel.value = this.dataset.value;
+    sel.dispatchEvent(new Event('change'));
+    refreshPicker(); // 换体系会连带改指示剂/滴定管，勾要跟着刷新
+  });
+  refreshPicker();
+
+  // 供 headless 测试用
+  window.__titration = {
+    getState: function () { return { vb: vb, ph: calcPH(vb), trace: trace.length, species: speciesConcs(vb), sys: sysId, ind: indId, pHeq: calcPH(20) }; },
+    setVolume: setVolume, addDrop: addDrop, reset: resetAll, calcPH: calcPH,
+    setSystem: function (id) { sysId = id; $('sysSelect').value = id; indId = SYS().defaultInd; $('indSelect').value = indId; applySystem(true); refreshPicker(); },
+    setIndicator: function (id) { indId = id; $('indSelect').value = id; applySystem(false, false); refreshPicker(); },
+    setBurette: function (id) { buretteId = id; $('buretteSelect').value = id; applyBurette(); refreshPicker(); },
+    weakInfo: weakInfo,
+    alpha: function (pH) { var w = weakInfo(); return w ? alphaFrac(pH, w.pKa) : null; },
+    volumeForPH: volumeForPH
+  };
+
+  trace = [];
+  applySystem(true);
+})();
+</script>
+</body>
+</html>
