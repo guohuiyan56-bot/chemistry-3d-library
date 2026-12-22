@@ -23,3 +23,7 @@ Then visit http://localhost:8099/
 
 - The crystal unit-cell library (13 models, English version) lives in a separate repository: https://guohuiyan56-bot.github.io/diamond-unit-cell-interactive/en/
 - All chemistry numbers (bond lengths, pH values, pKa) follow standard textbook values.
+
+## Page-view analytics
+
+The public CountAPI counter records page loads, including repeat visits; no visitor deduplication is performed. The public analytics page is at `analytics/`. GitHub Actions samples the counter hourly and stores history in the `analytics-data` branch. The third-party counter can be unavailable or modified by anyone who knows its key; its provider receives browser requests. The first count includes a setup test.
