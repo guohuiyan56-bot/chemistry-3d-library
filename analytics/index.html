@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>双站访问统计 · Chemistry Visible</title>
-<link rel="stylesheet" href="./dashboard.css?v=both">
-<script src="./dashboard.js?v=both" defer></script>
+<link rel="stylesheet" href="./dashboard.css?v=insight1">
+<script src="./dashboard.js?v=insight1" defer></script>
+<script src="./insights.js" defer></script>
 </head>
 <body>
 <aside class="sidebar">
@@ -25,6 +26,20 @@
     <article class="metric featured"><div class="metriclabel">两站累计</div><strong id="n0">—</strong><small id="today0">今日 —</small></article>
     <article class="metric "><div class="metriclabel">英文晶胞站</div><strong id="n1">—</strong><small id="today1">今日 —</small></article>
     <article class="metric "><div class="metriclabel">滴定站</div><strong id="n2">—</strong><small id="today2">今日 —</small></article>
+  </section>
+  <section class="panel" id="insights">
+    <div class="paneltop"><h2>引流与互动</h2><button id="syncDetail">刷新本栏</button></div>
+    <div class="tabs" id="tabs">
+      <button aria-pressed="true">访问来源</button><button>模型热度</button><button>前台停留</button><button>YouTube 视频</button>
+    </div>
+    <div id="campaign" hidden>
+      <div class="tabs"><label>视频编号 <select id="video"></select></label><label>落地页 <select id="landing"></select></label></div>
+      <div class="tabs"><input id="tracked" readonly aria-label="视频专属链接"><button id="copyURL">复制链接</button></div>
+      <p class="note">每条视频分配一个固定编号，把生成的链接放入简介。同一视频可选多个落地页，重复使用编号会合并统计。下表显示所选编号的累计引流。</p>
+    </div>
+    <p class="note" id="definition"></p>
+    <div class="tablewrap"><table><thead id="labels"></thead><tbody id="detail"></tbody></table></div>
+    <p class="note" id="syncText" role="status"></p>
   </section>
   <section class="panel">
     <div class="paneltop"><div><h2>浏览量趋势</h2><select id="scope" aria-label="趋势范围"><option>两站合计</option><option>英文晶胞站</option><option>滴定站</option></select></div>

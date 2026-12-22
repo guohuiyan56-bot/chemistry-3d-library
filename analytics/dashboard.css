@@ -13,3 +13,11 @@ main{padding:clamp(22px,4vw,60px);width:100%;max-width:1500px;margin:0 auto;min-
 
 .featured{background:#e5f1ff;border-color:#bed7fa}.ranges{background:#edf3fa}
 #scope{font:inherit;font-size:14px;color:#155eb3;background:white;border:1px solid #c8d9ec;border-radius:8px;padding:6px;margin-top:8px}
+#insights .tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+#insights button[aria-pressed=true]{background:#155eb3;color:white;border-color:#155eb3}
+#insights select,#tracked{padding:9px;border:1px solid #bed7fa;border-radius:8px;background:white;color:var(--ink);font:inherit;max-width:100%}
+#tracked{flex:1;min-width:120px;font-size:13px}
+#insights .note{margin-top:12px}
+#detail td{padding:8px;font-size:14px}
+#detail td:first-child{font-weight:600}
+#syncText{font-size:12px}

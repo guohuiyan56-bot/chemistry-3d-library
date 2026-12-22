@@ -65,10 +65,18 @@ async function json(url) {
   if (!response.ok) throw Error(response.status);
   return response.json();
 }
-async function readSite([name,repo,key]) {
+const earlyTotals=[];
+async function readSite([name,repo,key],index) {
   const [history,live] = await Promise.allSettled([
     json("https://raw.githubusercontent.com/guohuiyan56-bot/"+repo+"/analytics-data/history.json"),
-    json("https://countapi.mileshilliard.com/api/v1/get/"+key)
+    json("https://countapi.mileshilliard.com/api/v1/get/"+key).then(data=>{
+      if(!cached && valid(data.value)){
+        earlyTotals[index]=data.value;
+        $("n"+(index+1)).textContent=show(data.value);
+        $("n0").textContent=show(sum(...earlyTotals));
+      }
+      return data;
+    })
   ]);
   const records = Array.isArray(history.value) ? history.value.filter(r=>r && valid(r.views) && typeof r.time==="string" && Number.isFinite(Date.parse(r.time))).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : [];
   const v = live.value?.value;
@@ -84,11 +92,7 @@ function chart(){
   daily = rows.filter(r=>valid(r[col])).map(r=>({day:r[0],growth:r[col]}));
   drawChart();
 }
-async function load(){
-  if (busy) return;
-  busy = $("refresh").disabled = true;
-  try {
-    const [a,b] = await Promise.all(sites.map(readSite));
+function render(a,b){
     const dates = [...new Set([...a.days.keys(),...b.days.keys()])].sort();
     rows = dates.map(day=>{
       const x=a.days.get(day), y=b.days.get(day);
@@ -109,6 +113,31 @@ async function load(){
     $("indicator").classList.toggle("warn",!!warnings.length);
     $("status").textContent=warnings.join(" · ") || "两站已同步 · 每 30 秒刷新";
     $("export").disabled=!rows.length;
+}
+let cached=false;
+try {
+  const [stamp,a,b]=JSON.parse(localStorage.getItem("cv-overview"));
+  if(stamp && a.days && b.days){
+    render({...a,days:new Map(a.days)},{...b,days:new Map(b.days)});
+    cached=true;
+    $("status").textContent="上次缓存 "+new Date(stamp).toLocaleString()+" · 同步中…";
+  }
+} catch {}
+async function load(){
+  if (busy) return;
+  earlyTotals.length=0;
+  busy = $("refresh").disabled = true;
+  try {
+    const [a,b] = await Promise.all(sites.map(readSite));
+    if(a.total==null && b.total==null && cached){
+      $("status").textContent="同步失败 · 显示上次缓存";
+      return;
+    }
+    render(a,b);
+    if(!a.warning && !b.warning){
+      cached=true;
+      try { localStorage.setItem("cv-overview",JSON.stringify([Date.now(),...[a,b].map(x=>({...x,days:[...x.days]}))])); } catch {}
+    }
   } finally {busy=$("refresh").disabled=false;}
 }
 $("scope").onchange=chart;
