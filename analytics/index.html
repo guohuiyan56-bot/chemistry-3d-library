@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>双站访问统计 · Chemistry Visible</title>
-<link rel="stylesheet" href="./dashboard.css?v=insight1">
-<script src="./dashboard.js?v=insight1" defer></script>
+<link rel="stylesheet" href="./dashboard.css?v=trend5">
+<script src="./dashboard.js?v=trend5" defer></script>
 <script src="./insights.js" defer></script>
 </head>
 <body>
@@ -71,10 +71,10 @@
     <p class="note" id="syncText" role="status"></p>
   </section>
   <section class="panel">
-    <div class="paneltop"><div><h2>浏览量趋势</h2><select id="scope" aria-label="趋势范围"><option>两站合计</option><option>英文晶胞站</option><option>滴定站</option></select></div>
+    <div class="paneltop"><div><h2>浏览量趋势</h2><select id="scope" aria-label="趋势范围"><option>双站对比</option><option>英文晶胞站</option><option>滴定站</option><option>两站合计</option></select></div>
     <div class="ranges" aria-label="时间范围"><button data-range="7" aria-pressed="true">7 天</button><button data-range="30" aria-pressed="false">30 天</button><button data-range="0" aria-pressed="false">全部</button></div></div>
     <div id="chart" class="chart"><span>正在加载…</span></div>
-    <div class="legend"><i></i>记录增量 <span>时间均为北京时间（UTC+8）</span></div>
+    <div class="legend"><div id="series"></div> <span>每日新增 · 北京时间 · 空白表示暂无记录</span></div>
   </section>
   <section class="panel"><div class="paneltop"><div><h2>每日明细</h2><p>每日新增浏览量 · 缺少任一站记录时合计显示为 —</p></div></div>
     <div class="tablewrap"><table><thead><tr><th>日期</th><th>晶胞</th><th>滴定</th><th>合计</th><th>累计合计</th></tr></thead><tbody id="rows"></tbody></table></div>

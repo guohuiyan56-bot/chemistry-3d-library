@@ -21,3 +21,8 @@ main{padding:clamp(22px,4vw,60px);width:100%;max-width:1500px;margin:0 auto;min-
 #detail td{padding:8px;font-size:14px}
 #detail td:first-child{font-weight:600}
 #syncText{font-size:12px}
+.chart{display:block;min-width:0;height:clamp(220px,23vw,300px)}
+.chart svg{display:block;overflow:hidden}
+.trendTip{position:absolute;top:6px;pointer-events:none;white-space:pre;background:#142e4a;color:white;border-radius:9px;font-size:13px;line-height:1.7;width:138px;padding:10px 14px;box-shadow:0 4px 18px #172d4c22}
+#series{display:flex;gap:18px}
+@media(max-width:570px){.paneltop{flex-wrap:wrap;gap:10px}}

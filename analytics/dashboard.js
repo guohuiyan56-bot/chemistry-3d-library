@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString("zh-CN");
 const beijingDay = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-let daily = [], range = 7;
+let range = 7;
 
 function summarize(items) {
   const groups = new Map();
@@ -24,33 +24,6 @@ function svgNode(tag, attrs, text) {
   for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
   if (text !== undefined) el.textContent = text;
   return el;
-}
-function drawChart() {
-  const root = $("chart");
-  root.replaceChildren();
-  const cutoff = new Date(Date.parse(beijingDay() + "T00:00:00Z") - (range - 1) * 86400000).toISOString().slice(0,10);
-  const shown = daily.filter(d => !range || d.day >= cutoff);
-  if (!shown.length) { root.textContent = "此范围暂无记录"; return; }
-  const svg = svgNode("svg", {viewBox:"0 0 760 260", role:"img", "aria-label":"每日浏览记录增量，数值见下方明细"});
-  const max = Math.max(1, ...shown.map(d => d.growth));
-  const scale = Math.ceil(max / 4) * 4;
-  for (let i=0; i<=4; i++) {
-    const y = 215 - i * 49;
-    svg.append(svgNode("line", {x1:48,y1:y,x2:746,y2:y,stroke:"#dce6da","stroke-width":1}));
-    svg.append(svgNode("text", {x:38,y:y+4,"text-anchor":"end",fill:"#50647d","font-size":12}, fmt(scale*i/4)));
-  }
-  const step = 690 / shown.length;
-  shown.forEach((d,i) => {
-    const x = 52 + step*i + step*.15, height = d.growth / scale * 196;
-    const rect = svgNode("rect", {x,y:215-height,width:Math.max(1,step*.7),height:height,rx:Math.min(5,step*.15),fill:"#2275ca"});
-    rect.append(svgNode("title", {}, d.day + " · " + fmt(d.growth) + " 次"));
-    svg.append(rect);
-    const interval = Math.max(1, Math.ceil(shown.length / 7));
-    if (i % interval === 0 || i === shown.length-1 && shown.length < 8) {
-      svg.append(svgNode("text", {x:x+step*.35,y:239,"text-anchor":"middle",fill:"#50647d","font-size":12}, d.day.slice(5)));
-    }
-  });
-  root.append(svg);
 }
 const sites = [
   ["英文晶胞站","diamond-unit-cell-interactive","diamond_en_analytics_20261222_a810"],
@@ -88,10 +61,83 @@ async function readSite([name,repo,key],index) {
   return {days,total:last ? records.at(-1).views : current,warning:warning && name+" "+warning};
 }
 function chart(){
-  const col = [3,1,2][$("scope").selectedIndex];
-  daily = rows.filter(r=>valid(r[col])).map(r=>({day:r[0],growth:r[col]}));
-  drawChart();
+  const root=$("chart"), w=root.clientWidth, h=root.clientHeight;
+  if(!w || !h) return;
+  const names=["","晶胞站","滴定站","两站合计"], colors=["","#2168db","#00867d","#2168db"];
+  const choice=$("scope").selectedIndex, cols=choice?[choice]:[1,2];
+  const legend=$("series");
+  legend.replaceChildren();
+  for(const col of cols){
+    const item=document.createElement("b");
+    item.style.color=colors[col];item.textContent="● "+names[col];legend.append(item);
+  }
+  const day=86400000,end=Date.parse(beijingDay()+"T00:00:00Z");
+  const count=range || Math.max(1,1+(end-Date.parse(rows[0]?.[0]||beijingDay()))/day);
+  const lookup=new Map(rows.map(r=>[r[0],r]));
+  const data=Array.from({length:count},(_,i)=>{
+    const key=new Date(end-(count-1-i)*day).toISOString().slice(0,10);
+    return lookup.get(key)||[key];
+  });
+  const max=data.reduce((n,r)=>Math.max(n,...cols.map(c=>r[c]??0)),1);
+  const step=Math.ceil(max/4),left=18+fmt(step*4).length*7,right=w-22,base=h-32;
+  const x=i=>left+(right-left)*(i+.5)/count, y=v=>base-(base-24)*v/(4*step);
+  const svg=svgNode("svg",{viewBox:"0 0 "+w+" "+h,role:"img","aria-label":"每日新增浏览量，详细数据见下表"});
+  const add=(tag,attrs,text)=>svg.appendChild(svgNode(tag,attrs,text));
+  const label=(xx,yy,value,fill="#62758e",anchor="middle")=>add("text",{x:xx,y:yy,"text-anchor":anchor,fill,"font-size":12},value);
+  for(let j=0;j<=4;j++){
+    add("line",{x1:left,x2:right,y1:y(j*step),y2:y(j*step),stroke:"#e3ebf6"});
+    label(left-9,y(j*step)+4,fmt(j*step),undefined,"end");
+  }
+  const ticks=Math.min(count,Math.max(2,Math.floor((right-left)/46)));
+  for(let j=0;j<ticks;j++){
+    const i=Math.round(j*(count-1)/Math.max(1,ticks-1));
+    label(x(i),h-8,data[i][0].slice(5));
+  }
+  const available=data.filter(r=>cols.some(c=>valid(r[c])));
+  if(!available.length) label(w/2,h/2-8,"此范围暂无记录");
+  for(const c of cols){
+    const color=colors[c],id="fade"+c;
+    const gradient=add("linearGradient",{id,x1:0,x2:0,y1:0,y2:1});
+    for(const offset of [0,1]) gradient.append(svgNode("stop",{offset,"stop-color":color,"stop-opacity":offset?0:.15}));
+    let points=[];
+    function flush(){
+      if(points.length>1){
+        const line="M"+points.map(p=>p.join(",")).join(" L");
+        add("path",{d:line+" V"+base+" H"+points[0][0]+" Z",fill:"url(#"+id+")"});
+        add("path",{d:line,fill:"none",stroke:color,"stroke-width":2.4,"stroke-linejoin":"round","stroke-dasharray":c===2?"6 3":"none"});
+      }
+      points=[];
+    }
+    data.forEach((r,i)=>valid(r[c])?points.push([x(i),y(r[c])]):flush());
+    flush();
+    data.forEach((r,i)=>{
+      if(!valid(r[c])) return;
+      const same=cols.length===2 && r[1]===r[2];
+      const px=x(i),py=y(r[c]);
+      if(count<=50||available.length<10||!valid(data[i-1]?.[c])||!valid(data[i+1]?.[c]))
+        add("circle",{cx:px,cy:py,r:same&&c===1?7:4.5,fill:color,stroke:"white","stroke-width":1.5});
+      if(r===available.at(-1)){
+        const close=cols.length===2 && valid(r[1]) && valid(r[2]) && Math.abs(y(r[1])-y(r[2]))<20;
+        label(px-8,py+(close&&c===2?17:-10),fmt(r[c]),color,"end").setAttribute("font-weight","700");
+      }
+    });
+  }
+  const tip=document.createElement("div");
+  tip.className="trendTip";tip.hidden=true;
+  const cursor=add("line",{y1:16,y2:base,stroke:"#8197b6","stroke-dasharray":"3 4",visibility:"hidden"});
+  function inspect(e){
+    const i=Math.max(0,Math.min(count-1,Math.floor((e.clientX-root.getBoundingClientRect().left-left)*count/(right-left))));
+    const r=data[i];
+    cursor.setAttribute("x1",x(i));cursor.setAttribute("x2",x(i));cursor.setAttribute("visibility","visible");
+    tip.textContent=[r[0],...[1,2,3].map(c=>names[c]+"  "+show(r[c]))].join("\n");
+    tip.hidden=false;
+    tip.style.left=Math.max(0,x(i)+155>w?x(i)-148:x(i)+12)+"px";
+  }
+  svg.onpointermove=svg.onpointerdown=inspect;
+  svg.onpointerleave=()=>{tip.hidden=true;cursor.setAttribute("visibility","hidden");};
+  root.replaceChildren(svg,tip);
 }
+new ResizeObserver(chart).observe($("chart"));
 function render(a,b){
     const dates = [...new Set([...a.days.keys(),...b.days.keys()])].sort();
     rows = dates.map(day=>{
