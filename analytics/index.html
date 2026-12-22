@@ -22,6 +22,35 @@
   <header class="top"><div><div class="eyebrow">数据工作台 / 网站概览</div><h1>网站访问统计</h1><p>英文晶胞站与滴定站 · 页面浏览量</p></div>
   <div class="actions"><button id="export" disabled>导出 CSV</button><button class="primary" id="refresh">刷新数据</button></div></header>
   <div class="status" role="status"><i id="indicator"></i><span id="status">正在读取云端记录…</span></div>
+  <div id="privacy" style="margin:0 0 18px;padding:14px 18px;background:white;border:1px solid #bed7fa;border-radius:12px">
+    <label style="cursor:pointer;font-weight:600"><input type="checkbox" id="exclude" style="accent-color:#155eb3;width:18px;height:18px;vertical-align:middle" disabled> 排除我的访问</label>
+    <div id="excludeInfo" role="status" style="font-size:13px;color:#50647d;margin-top:5px">仅对当前浏览器生效，适用于两个站点。</div>
+  </div>
+  <script>
+  (() => {
+    const key="chemistry-visible:exclude";
+    const box=document.getElementById("exclude");
+    const info=document.getElementById("excludeInfo");
+    function sync(save=false){
+      try {
+        if(save) localStorage.setItem(key,box.checked?"1":"0");
+        box.checked=localStorage.getItem(key)==="1";
+        box.disabled=false;
+        info.textContent=box.checked
+          ? "已开启 · 本浏览器在晶胞站和滴定站的浏览、操作及停留均不计入统计。其他设备或浏览器需单独开启。"
+          : "未开启 · 本浏览器访问两个站点都会计数。勾选后生效，历史数据保留。";
+      } catch {
+        box.disabled=true;
+        box.checked=false;
+        info.textContent="无法保存排除设置，请允许本站使用本地存储后刷新。";
+      }
+    }
+    box.onchange=()=>sync(true);
+    window.addEventListener("storage",()=>sync());
+    window.addEventListener("pageshow",()=>sync());
+    sync();
+  })();
+  </script>
   <section class="metrics" aria-label="统计概览">
     <article class="metric featured"><div class="metriclabel">两站累计</div><strong id="n0">—</strong><small id="today0">今日 —</small></article>
     <article class="metric "><div class="metriclabel">英文晶胞站</div><strong id="n1">—</strong><small id="today1">今日 —</small></article>
