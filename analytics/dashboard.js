@@ -131,7 +131,7 @@ function chart(){
     const i=Math.max(0,Math.min(count-1,Math.floor((e.clientX-root.getBoundingClientRect().left-left)*count/(right-left))));
     const r=data[i];
     cursor.setAttribute("x1",x(i));cursor.setAttribute("x2",x(i));cursor.setAttribute("visibility","visible");
-    tip.textContent=[r[0],...[1,2,3].map(c=>names[c]+"  "+show(r[c]))].join("\n");
+    tip.textContent=[r[0],...(choice?[choice]:[1,2,3]).map(c=>names[c]+"  "+show(r[c]))].join("\n");
     tip.hidden=false;
     tip.style.left=Math.max(0,x(i)+155>w?x(i)-148:x(i)+12)+"px";
   }
@@ -191,7 +191,22 @@ async function load(){
     }
   } finally {busy=$("refresh").disabled=false;}
 }
-$("scope").onchange=chart;
+function selectTrend(){
+  const scope=$("scope");
+  $("trendTitle").textContent=scope.selectedIndex ? scope.selectedOptions[0].text+" · 浏览量趋势" : "浏览量趋势";
+  document.querySelectorAll(".openTrend").forEach(button=>{
+    button.setAttribute("aria-pressed",String(Number(button.dataset.site)===scope.selectedIndex));
+  });
+  chart();
+}
+$("scope").onchange=selectTrend;
+document.querySelectorAll(".openTrend").forEach(button=>button.onclick=()=>{
+  $("scope").selectedIndex=Number(button.dataset.site);
+  selectTrend();
+  $("scope").focus({preventScroll:true});
+  $("scope").closest(".panel").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+});
+selectTrend();
 document.querySelectorAll("[data-range]").forEach(button=>button.onclick=()=>{
   range=Number(button.dataset.range);
   document.querySelectorAll("[data-range]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
