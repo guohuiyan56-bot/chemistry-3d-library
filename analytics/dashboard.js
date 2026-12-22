@@ -1,10 +1,8 @@
 "use strict";
-const source = "https://raw.githubusercontent.com/guohuiyan56-bot/chemistry-3d-library/analytics-data/history.json";
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString("zh-CN");
 const beijingDay = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-const liveSource = "https://countapi.mileshilliard.com/api/v1/get/chemistry_3d_library_6a75fc41";
-let records = [], daily = [], range = 7, liveCount = null;
+let daily = [], range = 7;
 
 function summarize(items) {
   const groups = new Map();
@@ -44,7 +42,7 @@ function drawChart() {
   const step = 690 / shown.length;
   shown.forEach((d,i) => {
     const x = 52 + step*i + step*.15, height = d.growth / scale * 196;
-    const rect = svgNode("rect", {x,y:215-Math.max(2,height),width:Math.max(1,step*.7),height:Math.max(2,height),rx:Math.min(5,step*.15),fill:"#2275ca"});
+    const rect = svgNode("rect", {x,y:215-height,width:Math.max(1,step*.7),height:height,rx:Math.min(5,step*.15),fill:"#2275ca"});
     rect.append(svgNode("title", {}, d.day + " · " + fmt(d.growth) + " 次"));
     svg.append(rect);
     const interval = Math.max(1, Math.ceil(shown.length / 7));
@@ -54,79 +52,79 @@ function drawChart() {
   });
   root.append(svg);
 }
-function render() {
-  daily = summarize(records);
+const sites = [
+  ["英文晶胞站","diamond-unit-cell-interactive","diamond_en_analytics_20261222_a810"],
+  ["滴定站","chemistry-3d-library","chemistry_3d_library_6a75fc41"]
+];
+const valid = n => Number.isSafeInteger(n) && n >= 0;
+const show = n => valid(n) ? fmt(n) : "—";
+const sum = (a,b) => valid(a) && valid(b) ? a+b : null;
+let rows = [], busy = false;
+async function json(url) {
+  const response = await fetch(url+"?t="+Date.now(), {cache:"no-store",signal:AbortSignal.timeout(12000)});
+  if (!response.ok) throw Error(response.status);
+  return response.json();
+}
+async function readSite([name,repo,key]) {
+  const [history,live] = await Promise.allSettled([
+    json("https://raw.githubusercontent.com/guohuiyan56-bot/"+repo+"/analytics-data/history.json"),
+    json("https://countapi.mileshilliard.com/api/v1/get/"+key)
+  ]);
+  const records = Array.isArray(history.value) ? history.value.filter(r=>r && valid(r.views) && typeof r.time==="string" && Number.isFinite(Date.parse(r.time))).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : [];
+  const v = live.value?.value;
+  const current = valid(v) ? v : typeof v==="string" && /^\d+$/.test(v) ? Number(v) : null;
   const last = records.at(-1);
-  $("total").textContent = liveCount !== null ? fmt(liveCount) : last ? fmt(last.views) : "—";
-  const today = daily.find(d => d.day === beijingDay());
-  const extra = last && liveCount !== null && liveCount >= last.views ? liveCount - last.views : 0;
-  $("today").textContent = today ? fmt(today.growth + extra) : last && liveCount !== null ? fmt(extra) : "—";
-  $("count").textContent = fmt(daily.length);
-  const body = $("rows");
-  body.replaceChildren();
-  for (const d of [...daily].reverse()) {
-    const row = document.createElement("tr");
-    for (const value of [d.day, fmt(d.growth), fmt(d.total)]) {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.append(cell);
-    }
-    body.append(row);
-  }
+  if (last && valid(current) && current >= last.views) records.push({time:new Date().toISOString(),views:current});
+  const days = new Map(summarize(records).map(r=>[r.day,r]));
+  const warning = !last ? (valid(current) ? "缺少历史" : "暂无数据") : !valid(current) || current < last.views ? "显示历史采样" : "";
+  return {days,total:last ? records.at(-1).views : current,warning:warning && name+" "+warning};
+}
+function chart(){
+  const col = [3,1,2][$("scope").selectedIndex];
+  daily = rows.filter(r=>valid(r[col])).map(r=>({day:r[0],growth:r[col]}));
   drawChart();
-  $("export").disabled = !daily.length;
 }
-async function getJson(url) {
-  const res = await fetch(url + "?t=" + Date.now(), {cache:"no-store", signal:AbortSignal.timeout(20000)});
-  if (!res.ok) throw Error("HTTP " + res.status);
-  return res.json();
-}
-let loading = false;
-async function load() {
-  if (loading) return;
-  loading = true;
-  $("refresh").disabled = true;
-  $("status").textContent = "正在同步实时浏览量…";
-  const [historyResult, liveResult] = await Promise.allSettled([getJson(source), getJson(liveSource)]);
-  let historyOk = false, liveOk = false;
-  if (historyResult.status === "fulfilled") {
-    const data = historyResult.value;
-    if (Array.isArray(data) && data.length && data.every(d => d && Number.isSafeInteger(d.views) && d.views >= 0 && Number.isFinite(Date.parse(d.time)))) {
-      records = data.filter(d => /^\d{4}-\d{2}-\d{2}T/.test(d.time)).sort((a,b) => Date.parse(a.time)-Date.parse(b.time));
-      historyOk = records.length > 0;
+async function load(){
+  if (busy) return;
+  busy = $("refresh").disabled = true;
+  try {
+    const [a,b] = await Promise.all(sites.map(readSite));
+    const dates = [...new Set([...a.days.keys(),...b.days.keys()])].sort();
+    rows = dates.map(day=>{
+      const x=a.days.get(day), y=b.days.get(day);
+      return [day,x?.growth,y?.growth,sum(x?.growth,y?.growth),sum(x?.total,y?.total)];
+    });
+    const today=rows.find(r=>r[0]===beijingDay());
+    [sum(a.total,b.total),a.total,b.total].forEach((n,i)=>{
+      $("n"+i).textContent=show(n);
+      $("today"+i).textContent="今日新增 "+show(today?.[[3,1,2][i]]);
+    });
+    $("rows").replaceChildren();
+    for (const row of [...rows].reverse()){
+      const tr=$("rows").insertRow();
+      row.forEach((v,i)=>tr.insertCell().textContent=i ? show(v) : v);
     }
-  }
-  if (liveResult.status === "fulfilled") {
-    const n = Number(liveResult.value.value);
-    if (liveResult.value.value != null && Number.isSafeInteger(n) && n >= 0) {
-      liveCount = n;
-      liveOk = true;
-    }
-  }
-  if (records.length) render();
-  else if (liveCount !== null) $("total").textContent = fmt(liveCount);
-  if (!records.length) $("chart").textContent = "暂无云端历史记录";
-  const stamp = records.length ? new Date(Date.parse(records.at(-1).time) + 8*3600000).toISOString().slice(0,16).replace("T"," ") : "暂无";
-  $("status").textContent = (liveOk ? "实时浏览量已同步" : "实时同步失败，显示上次记录") + " · 最近历史采样 " + stamp + "（北京时间）";
-  $("indicator").classList.toggle("warn", !liveOk || !historyOk);
-  $("refresh").disabled = false;
-  loading = false;
+    chart();
+    const warnings=[a.warning,b.warning].filter(Boolean);
+    $("indicator").classList.toggle("warn",!!warnings.length);
+    $("status").textContent=warnings.join(" · ") || "两站已同步 · 每 30 秒刷新";
+    $("export").disabled=!rows.length;
+  } finally {busy=$("refresh").disabled=false;}
 }
-document.querySelectorAll("[data-range]").forEach(button => {
-  button.addEventListener("click", () => {
-    range = Number(button.dataset.range);
-    document.querySelectorAll("[data-range]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
-    drawChart();
-  });
+$("scope").onchange=chart;
+document.querySelectorAll("[data-range]").forEach(button=>button.onclick=()=>{
+  range=Number(button.dataset.range);
+  document.querySelectorAll("[data-range]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+  chart();
 });
-$("refresh").addEventListener("click", load);
-$("export").addEventListener("click", () => {
-  const csv = "\uFEFF日期,记录增量,最后采样累计\n" + daily.map(d => [d.day,d.growth,d.total].join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
-  const a = document.createElement("a");
-  a.href = url; a.download = "chemistry-analytics.csv"; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+$("export").onclick=()=>{
+  const csv="\uFEFF日期,晶胞新增,滴定新增,合计新增,累计合计\n"+rows.map(row=>row.join(",")).join("\n");
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  link.download="chemistry-visible.csv";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+$("refresh").onclick=load;
 load();
-setInterval(load, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setInterval(load,30000);
