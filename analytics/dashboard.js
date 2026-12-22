@@ -13,6 +13,8 @@ function summarize(items) {
     const day = new Date(Date.parse(item.time) + 8 * 3600000).toISOString().slice(0,10);
     if (!groups.has(day)) groups.set(day, {day, growth:0, total:0});
     const group = groups.get(day);
+    // Both counters started at zero on the launch date.
+    if (previous === null && day === "2026-12-22") group.growth += item.views;
     if (previous !== null && item.views >= previous) group.growth += item.views - previous;
     group.total = item.views;
     previous = item.views;
@@ -162,7 +164,7 @@ function render(a,b){
 }
 let cached=false;
 try {
-  const [stamp,a,b]=JSON.parse(localStorage.getItem("cv-overview"));
+  const [stamp,a,b]=JSON.parse(localStorage.getItem("cv-overview-v2"));
   if(stamp && a.days && b.days){
     render({...a,days:new Map(a.days)},{...b,days:new Map(b.days)});
     cached=true;
@@ -174,7 +176,10 @@ async function load(){
   earlyTotals.length=0;
   busy = $("refresh").disabled = true;
   try {
-    const [a,b] = await Promise.all(sites.map(readSite));
+    const overview=Promise.all(sites.map(readSite));
+    window.cvTotals=overview.then(pair=>pair.map(site=>site.total));
+    window.dispatchEvent(new Event("cv-sync"));
+    const [a,b] = await overview;
     if(a.total==null && b.total==null && cached){
       $("status").textContent="同步失败 · 显示上次缓存";
       return;
@@ -182,7 +187,7 @@ async function load(){
     render(a,b);
     if(!a.warning && !b.warning){
       cached=true;
-      try { localStorage.setItem("cv-overview",JSON.stringify([Date.now(),...[a,b].map(x=>({...x,days:[...x.days]}))])); } catch {}
+      try { localStorage.setItem("cv-overview-v2",JSON.stringify([Date.now(),...[a,b].map(x=>({...x,days:[...x.days]}))])); } catch {}
     }
   } finally {busy=$("refresh").disabled=false;}
 }

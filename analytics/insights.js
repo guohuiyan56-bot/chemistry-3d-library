@@ -27,7 +27,7 @@
   video.onchange=()=>{link();loadDetail();};
   link();
   const definitions=[
-    "统计从站外进入的页面次数，排除两站之间的跳转。优先识别 YouTube 标记链接。来源被浏览器隐藏时会归入直接或未知。",
+    "按页面浏览次数统计，包含站内及两站间跳转。直接或未知包括浏览器隐藏来源的访问。未归因是累计浏览量减去已分类次数，可能包含早期浏览、漏报或同步延迟。",
     "打开次数按模型页加载计算。操作次数按触碰画布、使用控件或缩放的页面计，每次打开最多计一次。",
     "按页面在前台可见的累计时间统计，包含首页。达到较长时长的页面也计入较短时长，各行不能相加。",
     "按带有该编号的 YouTube 链接进入的次数统计。链接被转发后仍计入本编号。"
@@ -63,9 +63,9 @@
     for(const title of tab===1?["模型","打开","有操作","互动率"]:[["来源","","停留","视频"][tab],"晶胞站","滴定站","合计"]){
       const th=document.createElement("th");th.textContent=title;header.append(th);
     }
-    const entries=Object.entries([{youtube:"YouTube",google:"Google",other:"其他来源",direct:"直接或未知"},models,{sec10:"≥ 10 秒",sec30:"≥ 30 秒",sec60:"≥ 1 分钟",sec180:"≥ 3 分钟"},{[video.value]:video.selectedOptions[0].text}][tab]);
+    const entries=Object.entries([{youtube:"YouTube",google:"Google",other:"其他来源",direct:"直接或未知",internal:"站内及跨站跳转"},models,{sec10:"≥ 10 秒",sec30:"≥ 30 秒",sec60:"≥ 1 分钟",sec180:"≥ 3 分钟"},{[video.value]:video.selectedOptions[0].text}][tab]);
     const data=entries.map(([,name])=>[name,null,null]);
-    const cache="cv-insights-"+tab+(tab===3?video.value:"");
+    const cache="cv-insights-v2-"+tab+(tab===3?video.value:"");
     draw(data);
     const note=el("syncText");
     note.textContent="正在读取累计数据…";
@@ -82,16 +82,28 @@
     async function worker(){
       while(token===version && jobs.length) await jobs.shift()();
     }
-    await Promise.all(Array.from({length:5},worker));
+    const totals=tab===0 ? window.cvTotals : null;
+    const [,counts]=await Promise.all([Promise.all(Array.from({length:5},worker)), totals]);
     if(token!==version)return;
+    let mismatch=false;
+    if(tab===0 && counts){
+      const gap=counts.map((total,i)=>{
+        if(!Number.isInteger(total)||data.some(row=>row[i+1]===null))return null;
+        const delta=total-data.reduce((n,row)=>n+row[i+1],0);
+        if(delta<0){mismatch=true;return null;}
+        return delta;
+      });
+      data.push(["未归因",...gap],["累计浏览量",...counts]);
+    }
     draw(data);
     const time=new Date().toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"});
     const failed=data.some(row=>row.includes(null));
-    note.textContent="自功能上线起累计 · "+time+" 更新"+(failed?" · 部分数据读取失败，显示为 —":"");
+    note.textContent="自功能上线起累计 · "+time+" 更新"+(mismatch?" · 来源数超过累计，数据暂未同步":failed?" · 部分数据读取失败，显示为 —":"");
     if(!failed)try{localStorage.setItem(cache,JSON.stringify({data,time}));}catch{}
   }
   buttons.forEach((b,i)=>b.onclick=()=>{tab=i;loadDetail();});
-  el("syncDetail").onclick=loadDetail;
-  el("refresh").addEventListener("click",loadDetail);
+  el("syncDetail").onclick=()=>tab===0 ? load() : loadDetail();
+  window.addEventListener("cv-sync",()=>{if(tab===0)loadDetail();});
+  el("refresh").addEventListener("click",()=>{if(tab!==0)loadDetail();});
   loadDetail();
 })();
