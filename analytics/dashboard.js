@@ -203,8 +203,9 @@ $("scope").onchange=selectTrend;
 document.querySelectorAll(".openTrend").forEach(button=>button.onclick=()=>{
   $("scope").selectedIndex=Number(button.dataset.site);
   selectTrend();
-  $("scope").focus({preventScroll:true});
-  $("scope").closest(".panel").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    $("chart").animate([{opacity:.55},{opacity:1}],{duration:230,easing:"ease-out"});
+  }
 });
 selectTrend();
 document.querySelectorAll("[data-range]").forEach(button=>button.onclick=()=>{

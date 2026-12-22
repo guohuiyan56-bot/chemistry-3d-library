@@ -32,5 +32,5 @@ main{padding:clamp(22px,4vw,60px);width:100%;max-width:1500px;margin:0 auto;min-
 .metric:has(.openTrend:hover),.metric:has(.openTrend:focus-visible),.metric:has(.openTrend[aria-pressed=true]){border-color:#2168db;box-shadow:0 0 0 2px #2168db22}
 .metric:has([data-site="2"]){--accent:#00867d}
 .metric [data-site="2"]{color:var(--accent)}
-.panel:has(#scope){scroll-margin-top:16px}
+
 @media(min-width:571px) and (max-width:1010px){.metrics .openTrend{float:none;display:block;margin-top:6px}}
